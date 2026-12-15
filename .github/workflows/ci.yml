@@ -20,11 +20,30 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      # Cache do Maven controlado aqui, e não pelo setup-java: o setup-java salva o cache mesmo
+      # quando o job falha, e um download interrompido (ex.: 429 do Maven Central) deixava um
+      # repositório incompleto preso à chave do pom.xml. Agora só um job api aprovado grava.
+      - name: Restore Maven repository
+        id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-v2-${{ runner.os }}-${{ hashFiles('apps/api/pom.xml', 'apps/api/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-v2-${{ runner.os }}-
       - name: Unit and PostgreSQL integration tests (Testcontainers)
         run: ./mvnw -B -ntp verify
       - name: Dependency inventory (CycloneDX SBOM)
         run: ./mvnw -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom
+      - name: Save Maven repository
+        if: success() && steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -75,7 +94,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
+      # Só restaura: quem grava o cache é o job api, que baixa o conjunto completo.
+      - name: Restore Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-v2-${{ runner.os }}-${{ hashFiles('apps/api/pom.xml', 'apps/api/.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-v2-${{ runner.os }}-
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
