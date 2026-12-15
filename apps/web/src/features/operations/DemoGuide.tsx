@@ -35,7 +35,11 @@ export function demoEvidence(checks: Check[], incidents: Incident[]) {
 }
 
 // Incidentes reabertos mantêm o id (janela de 30 min), então a linha de base guarda também quantas vezes cada um foi reaberto.
-type Run = { serviceId: string; baselineChecks: Set<string>; baselineIncidents: Map<string, number> };
+type Run = {
+  serviceId: string;
+  baselineChecks: Set<string>;
+  baselineIncidents: Map<string, number>;
+};
 const demoInput: Omit<Service, 'id' | 'status' | 'lastCheckAt'> = {
   name: 'Checkout · entrevista',
   description: 'Alvo isolado para demonstração guiada.',
