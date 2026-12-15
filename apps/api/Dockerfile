@@ -5,7 +5,7 @@ RUN mvn -B -ntp dependency:go-offline
 COPY src src
 RUN mvn -B -ntp -DskipTests package
 
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 RUN addgroup -S owlwatch && adduser -S owlwatch -G owlwatch
 WORKDIR /app
 COPY --from=build --chown=owlwatch:owlwatch /app/target/owlwatch-api-0.1.0-SNAPSHOT.jar app.jar
