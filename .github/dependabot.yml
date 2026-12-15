@@ -39,6 +39,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # A tag da imagem maven mistura a versão do Maven com a do Java (3.9.12-eclipse-temurin-21);
+      # o Dependabot lê a troca de Java como patch do Maven. Atualizar manualmente junto do Java.
+      - dependency-name: "maven"
   - package-ecosystem: docker
     directory: /apps/web
     schedule: { interval: weekly }
