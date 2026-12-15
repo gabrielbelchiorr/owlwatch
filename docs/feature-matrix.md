@@ -51,5 +51,5 @@ Evidências atuais: [validation-2026-11-04.md](validation-2026-11-04.md).
 | Exclusão de serviço | ADMIN, transacional, auditoria preservada | IT + teste de componente |
 | Convite sem conta e verificação pelo link | `/access/invite`, `/access/verify` | IT + testes de componente |
 | Retenção | Lotes de 5 mil em transações curtas, índice `checked_at` (V4) | 30 mil linhas removidas em 6 lotes no PostgreSQL local; IT com 10.123 linhas |
-| SSE | Aviso após commit, só para a organização afetada, keep-alive | Leitura de código; sem teste automatizado do stream |
+| SSE | Aviso após commit, só para a organização afetada, keep-alive | IT `eventStreamNotifiesOnlyTheOrganizationThatChanged` (isolamento por organização) |
 | Internet pública | Opt-in `MONITOR_PUBLIC_INTERNET` | Unit + harness; exige egress filtrado antes de ativar em produção |
