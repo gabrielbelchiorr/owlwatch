@@ -160,7 +160,13 @@ def main():
         parser.error('Escolha uma porta local não privilegiada.')
     lab = DockerLab(Path(__file__).resolve().parents[1], args.port)
     try:
-        report = run(lab)
+        try:
+            report = run(lab)
+        except Exception:
+            # Diagnóstico: sem os logs da API, um prazo excedido no CI não diz nada.
+            subprocess.run([*lab.command, 'ps', '-a'], cwd=lab.root, env=lab.env)
+            subprocess.run([*lab.command, 'logs', '--no-color', '--tail', '80', 'api'], cwd=lab.root, env=lab.env)
+            raise
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + '\n')
         print(json.dumps(report, indent=2))

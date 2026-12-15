@@ -27,7 +27,8 @@ services:
     ports: ['127.0.0.1:${OP_FAULT_PORT:-18080}:8080']
     depends_on:
       db: { condition: service_healthy }
-    networks: [fault_lab]
+    # Rede 'internal' não publica portas: a API também entra numa rede comum para o host alcançá-la.
+    networks: [fault_lab, host_access]
   simulator:
     image: python:3.12-alpine
     labels: { dev.owlwatch.testlab: 'true' }
@@ -39,5 +40,6 @@ services:
     networks: [fault_lab]
 networks:
   fault_lab: { internal: true }
+  host_access: {}
 volumes:
   fault_data:

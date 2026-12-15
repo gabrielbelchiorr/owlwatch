@@ -34,7 +34,8 @@ export function demoEvidence(checks: Check[], incidents: Incident[]) {
   ];
 }
 
-type Run = { serviceId: string; baselineChecks: Set<string>; baselineIncidents: Set<string> };
+// Incidentes reabertos mantêm o id (janela de 30 min), então a linha de base guarda também quantas vezes cada um foi reaberto.
+type Run = { serviceId: string; baselineChecks: Set<string>; baselineIncidents: Map<string, number> };
 const demoInput: Omit<Service, 'id' | 'status' | 'lastCheckAt'> = {
   name: 'Checkout · entrevista',
   description: 'Alvo isolado para demonstração guiada.',
@@ -97,7 +98,7 @@ export function DemoGuide({ admin }: { admin: boolean }) {
       return {
         serviceId: service.id,
         baselineChecks: new Set(beforeChecks.map((c) => c.id)),
-        baselineIncidents: new Set(beforeIncidents.map((i) => i.id)),
+        baselineIncidents: new Map(beforeIncidents.map((i) => [i.id, i.reopenedCount ?? 0])),
       };
     },
     onSuccess: setRun,
@@ -108,7 +109,10 @@ export function DemoGuide({ admin }: { admin: boolean }) {
   });
   const observedChecks = (checks.data ?? []).filter((c) => !run?.baselineChecks.has(c.id));
   const observedIncidents = (incidents.data ?? []).filter(
-    (i) => i.serviceId === run?.serviceId && !run?.baselineIncidents.has(i.id),
+    (i) =>
+      i.serviceId === run?.serviceId &&
+      (!run.baselineIncidents.has(i.id) ||
+        (i.reopenedCount ?? 0) > (run.baselineIncidents.get(i.id) ?? 0)),
   );
   const evidence = demoEvidence(observedChecks, observedIncidents);
   return (
