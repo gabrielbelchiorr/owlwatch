@@ -267,6 +267,7 @@ public class ServiceCatalog {
                 reason,
                 user.id());
         audit.record(user.organizationId(), user.id(), "WINDOW_" + kind, id);
+        events.publishEvent(new OperationsChanged(user.organizationId()));
         return Map.of("id", window);
     }
 
@@ -282,12 +283,16 @@ public class ServiceCatalog {
     @Transactional
     public void cancelWindow(SessionUser user, UUID service, UUID window) {
         get(user.organizationId(), service);
-        db.update(
-                "update service_windows set cancelled_at=now() where organization_id=? and service_id=? and id=? and cancelled_at is null",
-                user.organizationId(),
-                service,
-                window);
+        int cancelled =
+                db.update(
+                        "update service_windows set cancelled_at=now() where organization_id=? and service_id=? and id=? and cancelled_at is null",
+                        user.organizationId(),
+                        service,
+                        window);
+        // Idempotente: repetir o cancelamento (ou um id de outra janela) não gera auditoria falsa.
+        if (cancelled == 0) return;
         audit.record(user.organizationId(), user.id(), "WINDOW_CANCELLED", service);
+        events.publishEvent(new OperationsChanged(user.organizationId()));
     }
 
     public List<Map<String, Object>> annotations(UUID org, UUID id) {
@@ -317,6 +322,7 @@ public class ServiceCatalog {
                 kind,
                 message);
         audit.record(user.organizationId(), user.id(), "SERVICE_ANNOTATED", id);
+        events.publishEvent(new OperationsChanged(user.organizationId()));
     }
 
     private static String clean(String value) {
