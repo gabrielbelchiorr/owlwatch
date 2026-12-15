@@ -21,7 +21,7 @@ Os recursos abaixo foram implementados no código. O estado de execução no amb
 | Telemetria | Prometheus com credencial de máquina, Grafana provisionado, scheduler/HTTP/JVM/JDBC/mail | Alerta do Prometheus não entrega e-mail sem roteador externo; regras e visualização existem |
 | Retenção | Resultados brutos 7 dias, agregados horários 90 dias e notificações 90 dias | Limpeza bruta em lotes; p95 global nunca é média de p95 de buckets |
 | Backups | Scripts dump/restauração em banco com sufixo protegido | Automação da hospedagem e cópia externa protegida dependem da operação de produção |
-| CI e release | Java/PostgreSQL, TS/web, E2E, Compose/build de imagens e audit npm | Execução remota depende de escolha do repositório; não há deploy automático |
+| CI e release | Java/PostgreSQL, TS/web, E2E, Compose/build de imagens e audit npm | Quatro jobs no GitHub Actions a cada push; não há deploy automático |
 
 Fora do escopo desta versão: redes internas arbitrárias, monitoramento autenticado com segredos do cliente, múltiplas regiões, faturamento, escalas de plantão, webhooks públicos arbitrários, SMS, IA de diagnóstico e orquestração distribuída. Adicionar esses recursos exigiria novos requisitos e revisão de risco/custo.
 

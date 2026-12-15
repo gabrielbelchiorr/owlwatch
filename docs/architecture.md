@@ -25,7 +25,7 @@ flowchart TD
 - O visitante da demo é VIEWER e tem todas as mutações de negócio/identidade bloqueadas no servidor. Administradores de equipes não acessam métricas globais; a coleta exige chave de máquina.
 - Claim: SELECT FOR UPDATE SKIP LOCKED, até 8 serviços; gravar lease e próximo horário, commit; HTTP fora da transação; finalizar somente se token ainda coincide e lease não expirou.
 - Configuração/pausa invalida o token do lease. Resposta antiga não muda estado nem incidente. Unique `(service_id,scheduled_at)` e lock por serviço protegem corrida de finalizações.
-- Incidente tem índice parcial único por serviço enquanto ativo. Três falhas/degradações abrem; indisponibilidade escalona o mesmo incidente; dois sucessos recuperam. ACK não altera serviço.
+- Incidente tem índice parcial único por serviço enquanto ativo. Três falhas/degradações abrem; indisponibilidade escalona o mesmo incidente; dois sucessos recuperam e, entre o primeiro e o segundo, o serviço fica RECOVERING. ACK não altera serviço.
 - A alteração do incidente e a criação de notificações/outbox pertencem à mesma transação. SMTP roda depois, com retries e chave de deduplicação; entrega é pelo menos uma vez.
 - Manutenção mantém as checagens, marca amostras não elegíveis para SLO e suspende abertura/alertas. Silenciamento suspende notificações, não a detecção. Cancelamento é explícito e auditado.
 - Sem amostra recente: UNKNOWN. Pausado: PAUSED. Nunca inferir sucesso durante ausência de coleta. Taxa de sucesso é calculada sobre amostras elegíveis, não uptime contínuo.

@@ -27,7 +27,7 @@ O visitante da demo acessa como VIEWER e não pode mutar conta, serviço, incide
 
 Demonstre o fluxo completo e explique uma decisão de cada camada: React/Query/SSE, Controller/validação, transação/locks PostgreSQL, DNS fixado/SSRF, outbox/retry e cálculo de métricas. Diga quais testes executou, onde rodaram e o que continua pendente.
 
-Nenhuma carga, caos ou monitoramento foi apontado para GOATSKINS ou outro alvo de produção.
+Nenhuma carga, caos ou monitoramento foi apontado para alvos de terceiros ou de produção.
 
 
 ## Roteiro guiado na interface

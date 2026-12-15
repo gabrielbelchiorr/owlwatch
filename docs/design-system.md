@@ -34,6 +34,6 @@ Respeitar `prefers-reduced-motion`; alvos de interação com pelo menos 40 px. T
 
 ## Gráficos e telas operacionais
 
-Duas séries SVG de média/p95, seleção por teclado e tabela de apoio. Lacunas permanecem visíveis, sem interpolação de dados ausentes. Status UP/DEGRADED/DOWN/UNKNOWN/PAUSED têm texto e estilo próprios. Cards mostram amostragem, cobertura estimada e dados desatualizados.
+Duas séries SVG de média/p95, seleção por teclado e tabela de apoio. Lacunas permanecem visíveis, sem interpolação de dados ausentes. Status UP/RECOVERING/DEGRADED/DOWN/UNKNOWN/PAUSED têm texto e estilo próprios. Cards mostram amostragem, cobertura estimada e dados desatualizados.
 
 Formulários de serviço, manutenção, incidentes e segurança reutilizam os mesmos tokens, feedback e controles. Tabelas rolam dentro do painel em telas estreitas; não expandem o documento. O indicador SSE também aparece no celular. Zoom de séries e avaliação completa por leitor de tela continuam fora desta validação.

@@ -28,6 +28,7 @@ Base `/api/v1`. Sessão HttpOnly com cookie `OWLWATCH_SESSION`, mesma origem e C
 | `GET/POST /services/{id}/annotations` | Consulta ou anotação `{kind,message}`; escrita ADMIN/OPERATOR |
 | `GET /reporting/dashboard?hours=24&environment=&status=` | Snapshot com serviços, métricas, gráficos, timeline, SLO operacional e atrasos |
 | `GET /reporting/services/{id}?hours=24`, `GET /reporting/services/{id}/hourly` | Relatório, SLO e agregados horários até 90 dias |
+| `GET /reporting/services/{id}/availability?days=30` | Disponibilidade diária (UTC) de 30 ou 90 dias a partir dos agregados horários: total, saudáveis, taxa e série por dia |
 | `GET /events` | SSE autenticado; evento `refresh` só quando algo mudou na organização (após o commit, no máximo a cada 3 s) e comentário keep-alive a cada 15 s; refazer consultas ao reconectar |
 | `GET /incidents?status=&page=0`, `GET /incidents/{id}` | Histórico, timeline e runbook |
 | `POST /incidents` | ADMIN/OPERATOR; abertura manual `{serviceId,severity,title,message}`; 400 se já houver incidente ativo |

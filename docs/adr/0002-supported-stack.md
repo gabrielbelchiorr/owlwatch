@@ -2,7 +2,7 @@
 
 Status: aceito em 02/11/2026; versões verificadas em documentação oficial e metadados dos registries.
 
-Decisão: Java 21 LTS, Spring Boot **4.1.2**, Springdoc **3.2.0**, PostgreSQL **17.11** no Compose/Testcontainers, Node **24 LTS**, React **19.3.1**, Vite **8.3.5**, TypeScript **7.0.2**, Tailwind **4.3.3**, TanStack Query **5.105.1**, React Router **7.18.5**. Lockfile npm versionado. Spring Security, Hibernate, Flyway, Mockito, Micrometer e Testcontainers vêm do BOM do Boot; não definir versões conflitantes individualmente.
+Decisão: Java 21 LTS, Spring Boot **4.1.2**, Springdoc **3.2.1**, PostgreSQL **17.11** no Compose/Testcontainers, Node **24 LTS**, React **19.3.1**, Vite **8.3.5**, TypeScript **7.0.2**, Tailwind **4.3.3**, TanStack Query **5.105.1**, React Router **7.18.5**. Lockfile npm versionado. Spring Security, Hibernate, Flyway, Mockito, Micrometer e Testcontainers vêm do BOM do Boot; não definir versões conflitantes individualmente.
 
 Atualização em relação ao briefing: Spring Framework 7 requer **JUnit Jupiter 6+** no SpringExtension. O BOM do Boot escolhido gerencia Jupiter **6.0.3**; usar essa versão em vez de forçar JUnit 5. A API de testes continua `org.junit.jupiter`. Boot 3.5 manteria a combinação antiga, mas as linhas com manutenção OSS ativa no momento da verificação são 4.0 e 4.1. Evitar iniciar um projeto novo preso a suporte comercial.
 

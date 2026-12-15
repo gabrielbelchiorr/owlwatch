@@ -45,7 +45,7 @@ Queries parametrizadas, DTOs e escaping React; sem HTML arbitrário de comentár
 - MFA perdido junto dos códigos exige procedimento assistido fora desta versão; não criar uma rota de bypass. Rotação/backup seguro da chave precisa de procedimento operacional.
 - Separar credencial de migração do usuário runtime com privilégio mínimo; copiar backups e chave MFA para armazenamento externo protegido; ensaiar restauração.
 - Executar análise Java/imagens/licenças, revisão independente e testes na infraestrutura final. SBOM e npm audit são evidências parciais, não certificação de segurança.
-- Nenhuma URL, conta ou credencial da GOATSKINS foi integrada. A carga é exclusivamente de laboratório.
+- Nenhuma URL, conta ou credencial de terceiros foi integrada. A carga é exclusivamente de laboratório.
 
 
 ## Exportação e indisponibilidade da identidade
