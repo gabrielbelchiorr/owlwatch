@@ -317,4 +317,41 @@ class ReliabilityIT extends DatabaseTestSupport {
                                 service))
                 .isEqualTo(backlog);
     }
+
+    private void hour(String ago, int total, int healthy) {
+        db.update(
+                "insert into hourly_metrics(organization_id,service_id,hour,total,healthy,failures,latency_total,latency_count,latency_buckets) values (?,?,date_trunc('hour',now()-cast(? as interval)),?,?,?,0,0,'[0,0,0,0,0]'::jsonb)",
+                admin.organizationId(),
+                service,
+                ago,
+                total,
+                healthy,
+                total - healthy);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void availabilityAggregatesDailyFromHourlyMetricsWithinThePeriod() {
+        hour("1 day", 100, 99);
+        hour("1 day 2 hours", 100, 100);
+        hour("40 days", 50, 25);
+        var month = reporting.availability(admin.organizationId(), service, 30);
+        assertThat(month).containsEntry("total", 200L).containsEntry("healthy", 199L);
+        assertThat((Double) month.get("successRate")).isCloseTo(99.5, within(0.001));
+        assertThat((List<Map<String, Object>>) month.get("daily"))
+                .allSatisfy(d -> assertThat(d.get("day").toString()).matches("\\d{4}-\\d{2}-\\d{2}"));
+        var quarter = reporting.availability(admin.organizationId(), service, 90);
+        assertThat(quarter).containsEntry("total", 250L).containsEntry("healthy", 224L);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> reporting.availability(admin.organizationId(), service, 7));
+        assertThat(reporting.availability(admin.organizationId(), service, 30))
+                .containsKey("from");
+    }
+
+    @Test
+    void availabilityIsTenantScoped() {
+        hour("1 day", 10, 10);
+        assertThatThrownBy(() -> reporting.availability(UUID.randomUUID(), service, 30))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+    }
 }

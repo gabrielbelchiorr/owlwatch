@@ -275,6 +275,39 @@ public class ReportingService {
         db.update("delete from notifications where created_at<now()-interval '90 days'");
     }
 
+    /**
+     * Disponibilidade diária (UTC) de 30 ou 90 dias a partir dos agregados horários, que sobrevivem à
+     * retenção de 7 dias dos dados brutos. Conta checagens saudáveis, inclusive em manutenção; não é
+     * o SLO (que exclui amostras de manutenção) e a hora corrente entra só após a consolidação.
+     */
+    public Map<String, Object> availability(UUID org, UUID id, int days) {
+        if (days != 30 && days != 90)
+            throw new IllegalArgumentException("Período de 30 ou 90 dias.");
+        catalog.get(org, id);
+        Instant from =
+                clock.instant()
+                        .truncatedTo(java.time.temporal.ChronoUnit.DAYS)
+                        .minus(Duration.ofDays(days - 1L));
+        var daily =
+                db.query(
+                        "select to_char(hour at time zone 'UTC','YYYY-MM-DD') as day,sum(total) as total,sum(healthy) as healthy,sum(failures) as failures from hourly_metrics where organization_id=? and service_id=? and hour>=? group by 1 order by 1",
+                        Rows.MAP,
+                        org,
+                        id,
+                        Rows.time(from));
+        long total = daily.stream().mapToLong(d -> ((Number) d.get("total")).longValue()).sum();
+        long healthy =
+                daily.stream().mapToLong(d -> ((Number) d.get("healthy")).longValue()).sum();
+        var result = new LinkedHashMap<String, Object>();
+        result.put("days", days);
+        result.put("from", from);
+        result.put("total", total);
+        result.put("healthy", healthy);
+        result.put("successRate", total == 0 ? null : 100.0 * healthy / total);
+        result.put("daily", daily);
+        return result;
+    }
+
     public Object hourly(UUID org, UUID id) {
         catalog.get(org, id);
         return db.query(

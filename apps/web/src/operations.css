@@ -526,3 +526,44 @@ h1:focus {
     outline: none;
   }
 }
+.op-uptime-summary {
+  margin: 0 0 12px;
+  color: #becbda;
+}
+.op-uptime-summary strong {
+  color: #f3f6fa;
+  font-size: 18px;
+  margin-right: 4px;
+}
+.op-uptime {
+  display: flex;
+  gap: 2px;
+  height: 34px;
+}
+.op-uptime span {
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: 2px;
+  background: #2a3441;
+}
+.op-uptime .uptime-ok {
+  background: #3f9f6c;
+}
+.op-uptime .uptime-warn {
+  background: #c99a3c;
+}
+.op-uptime .uptime-bad {
+  background: #d0596a;
+}
+.op-uptime-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  color: #8796a8;
+  font-size: 11px;
+}
+@media (max-width: 760px) {
+  .op-uptime {
+    gap: 1px;
+  }
+}

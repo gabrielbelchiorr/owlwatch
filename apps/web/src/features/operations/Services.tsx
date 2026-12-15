@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ExportButton } from './ExportButton';
+import { AvailabilityPanel } from './Availability';
 import { useFormFocus } from '../../components/accessibility';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -385,6 +386,7 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
           </p>
         </Panel>
       </div>
+      <AvailabilityPanel serviceId={id} target={slo.target} />
       <Panel
         title="Histórico de checagens"
         action={

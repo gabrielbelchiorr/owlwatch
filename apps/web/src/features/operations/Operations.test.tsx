@@ -6,9 +6,10 @@ import { Services, ServiceDetail } from './Services';
 import { IncidentDetail } from './Incidents';
 import { Settings } from './Settings';
 import { DemoGuide, demoEvidence } from './DemoGuide';
+import { AvailabilityStrip, availabilityDays } from './Availability';
 import { Chart, Status } from './common';
 import { clearCsrf } from '../../lib/api';
-import { service, report, incident } from '../../test/operations-fixtures';
+import { service, report, incident, emptyAvailability } from '../../test/operations-fixtures';
 import type { Point } from '../../lib/operations';
 
 let calls: { path: string; body: Record<string, unknown> }[];
@@ -58,6 +59,7 @@ beforeEach(() => {
       } else if (path.endsWith('/auth/csrf'))
         data = { headerName: 'X-CSRF-TOKEN', token: 'test-csrf' };
       else if (path === '/api/v1/services') data = [service];
+      else if (path.endsWith('/availability')) data = emptyAvailability;
       else if (path.startsWith('/api/v1/reporting/services/')) data = report;
       else if (path === '/api/v1/account')
         data = {
@@ -275,4 +277,31 @@ it('shows a recovering service distinctly from a confirmed healthy one', () => {
   const badge = screen.getByText('Em recuperação');
   expect(badge).toHaveClass('status-recovering');
   expect(screen.queryByText('Saudável')).toBeNull();
+});
+
+const availability = {
+  days: 30,
+  from: '2026-11-15T00:00:00Z',
+  total: 300,
+  healthy: 290,
+  successRate: (100 * 290) / 300,
+  daily: [
+    { day: '2026-11-15', total: 100, healthy: 100, failures: 0 },
+    { day: '2026-12-01', total: 100, healthy: 90, failures: 10 },
+    { day: '2026-12-14', total: 100, healthy: 100, failures: 0 },
+  ],
+};
+
+it('fills every day of the availability period, including days without data', () => {
+  const days = availabilityDays(availability);
+  expect(days).toHaveLength(30);
+  expect(days[0]).toEqual({ day: '2026-11-15', total: 100, rate: 100 });
+  expect(days[1].rate).toBeNull();
+  expect(days[29].day).toBe('2026-12-14');
+});
+
+it('summarizes availability and lists the days below the target', () => {
+  render(<AvailabilityStrip data={availability} target={99} />);
+  expect(screen.getByText('96,7%')).toBeInTheDocument();
+  expect(screen.getByText(/1 dia abaixo da meta de 99%: 01\/12\/2026 \(90%\)/)).toBeInTheDocument();
 });

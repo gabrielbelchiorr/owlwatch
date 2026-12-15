@@ -74,3 +74,11 @@ export const incident: Incident = {
     },
   ],
 };
+export const emptyAvailability = {
+  days: 30,
+  from: '2026-11-15T00:00:00Z',
+  total: 0,
+  healthy: 0,
+  successRate: null,
+  daily: [],
+};
