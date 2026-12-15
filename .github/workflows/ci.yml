@@ -1,6 +1,9 @@
 name: Owlwatch CI
 on:
+  # push só na main: branches de PR (inclusive do Dependabot) já rodam pelo pull_request.
+  # Disparar nos dois duplicava cada execução e os downloads do Maven Central.
   push:
+    branches: [main]
   pull_request:
 permissions:
   contents: read
