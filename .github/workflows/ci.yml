@@ -35,6 +35,10 @@ jobs:
             ~/.m2/wrapper
           key: maven-v2-${{ runner.os }}-${{ hashFiles('apps/api/pom.xml', 'apps/api/.mvn/wrapper/maven-wrapper.properties') }}
           restore-keys: maven-v2-${{ runner.os }}-
+      # O mvnw baixa a distribuição do Maven uma única vez, sem retry; um 429 do Central derrubava
+      # o job. Aqui a primeira execução é repetida com espera crescente.
+      - name: Prepare Maven wrapper
+        run: for i in 1 2 3 4 5; do ./mvnw -B -v > /dev/null && exit 0; sleep $((i * 15)); done; exit 1
       - name: Unit and PostgreSQL integration tests (Testcontainers)
         run: ./mvnw -B -ntp verify
       - name: Dependency inventory (CycloneDX SBOM)
@@ -111,6 +115,9 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
+      - name: Prepare Maven wrapper
+        run: for i in 1 2 3 4 5; do ./mvnw -B -v > /dev/null && exit 0; sleep $((i * 15)); done; exit 1
+        working-directory: apps/api
       - run: ./mvnw -B -ntp -DskipTests package
         working-directory: apps/api
       - name: Start API and wait for database readiness
