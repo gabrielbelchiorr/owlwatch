@@ -184,6 +184,39 @@ class ReliabilityIT extends DatabaseTestSupport {
     }
 
     @Test
+    void firstHealthyCheckWithOpenIncidentShowsRecoveringUntilConfirmed() {
+        for (int i = 0; i < 3; i++) result(ProbeResult.failure("TIMEOUT"));
+        result(healthy());
+        assertThat(catalog.get(admin.organizationId(), service).get("status"))
+                .isEqualTo("RECOVERING");
+        assertThat(
+                        db.queryForObject(
+                                "select status from incidents where service_id=?",
+                                String.class,
+                                service))
+                .isEqualTo("OPEN");
+        result(healthy());
+        assertThat(catalog.get(admin.organizationId(), service).get("status")).isEqualTo("UP");
+        assertThat(
+                        db.queryForObject(
+                                "select status from incidents where service_id=?",
+                                String.class,
+                                service))
+                .isEqualTo("RESOLVED");
+    }
+
+    @Test
+    void recoveringServiceCanBeResolvedManually() {
+        for (int i = 0; i < 3; i++) result(ProbeResult.failure("TIMEOUT"));
+        result(healthy());
+        UUID id = db.queryForObject("select id from incidents where service_id=?", UUID.class, service);
+        incidents.act(admin, id, "RESOLVE", "Rollback aplicado e verificado.", null);
+        assertThat(db.queryForObject("select status from incidents where id=?", String.class, id))
+                .isEqualTo("RESOLVED");
+        assertThat(catalog.get(admin.organizationId(), service).get("status")).isEqualTo("UP");
+    }
+
+    @Test
     void manualIncidentIsNotClosedByHealthyChecksAndCannotBeDuplicated() {
         result(healthy());
         UUID id =

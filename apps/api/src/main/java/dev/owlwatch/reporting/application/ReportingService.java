@@ -44,7 +44,7 @@ public class ReportingService {
                                 .collect(java.util.stream.Collectors.joining(","))
                         + "}";
         var counts = new LinkedHashMap<String, Long>();
-        for (String s : List.of("UP", "DEGRADED", "DOWN", "UNKNOWN", "PAUSED"))
+        for (String s : List.of("UP", "RECOVERING", "DEGRADED", "DOWN", "UNKNOWN", "PAUSED"))
             counts.put(s, services.stream().filter(v -> s.equals(v.get("status"))).count());
         var result = new LinkedHashMap<String, Object>();
         result.put("services", services);

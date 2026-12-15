@@ -95,9 +95,11 @@ public class CheckCoordinator {
                 !result.healthy() && !result.degraded()
                         ? ((Number) row.get("failures")).intValue() + 1
                         : 0;
+        // Saudável com incidente automático ainda aberto: a recuperação só é confirmada no segundo
+        // sucesso (IncidentService.transition). Até lá o serviço aparece "RECOVERING", e não "UP".
         String status =
                 result.healthy()
-                        ? "UP"
+                        ? (success < 2 && automaticIncidentActive(task) ? "RECOVERING" : "UP")
                         : failure >= 3
                                 ? "DOWN"
                                 : degraded >= 3 ? "DEGRADED" : (String) row.get("status");
@@ -154,6 +156,15 @@ public class CheckCoordinator {
                     "Validade: " + result.certificateExpiresAt());
         events.publishEvent(new OperationsChanged(task.org()));
         return true;
+    }
+
+    private boolean automaticIncidentActive(Task task) {
+        return Boolean.TRUE.equals(
+                db.queryForObject(
+                        "select exists(select 1 from incidents where organization_id=? and service_id=? and status<>'RESOLVED' and source='AUTOMATIC')",
+                        Boolean.class,
+                        task.org(),
+                        task.id()));
     }
 
     /**

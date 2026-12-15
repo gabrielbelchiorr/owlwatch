@@ -52,7 +52,7 @@ export function Dashboard({ name }: { name: string }) {
             Status
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="">Todos</option>
-              {['UP', 'DEGRADED', 'DOWN', 'UNKNOWN', 'PAUSED'].map((s) => (
+              {['UP', 'RECOVERING', 'DEGRADED', 'DOWN', 'UNKNOWN', 'PAUSED'].map((s) => (
                 <option key={s} value={s}>
                   {statusNames[s]}
                 </option>
