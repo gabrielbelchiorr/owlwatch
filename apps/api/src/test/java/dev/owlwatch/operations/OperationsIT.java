@@ -318,6 +318,27 @@ class OperationsIT extends DatabaseTestSupport {
     }
 
     @Test
+    void repeatedWindowCancellationIsAuditedOnce() {
+        var w =
+                catalog.window(
+                        user,
+                        service,
+                        "SILENCE",
+                        Instant.now(),
+                        Instant.now().plusSeconds(3600),
+                        "Alerta ruidoso");
+        catalog.cancelWindow(user, service, (UUID) w.get("id"));
+        catalog.cancelWindow(user, service, (UUID) w.get("id"));
+        catalog.cancelWindow(user, service, UUID.randomUUID());
+        assertThat(
+                        db.queryForObject(
+                                "select count(*) from audit_events where resource_id=? and action='WINDOW_CANCELLED'",
+                                Integer.class,
+                                service))
+                .isEqualTo(1);
+    }
+
+    @Test
     void dashboardFiltersApplyToMetricsAndSeries() {
         result(healthy());
         var noData = (Map<?, ?>) reporting.dashboard(user.organizationId(), 24, "PRODUCTION", null);
