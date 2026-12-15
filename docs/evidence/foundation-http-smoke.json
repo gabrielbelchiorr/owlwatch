@@ -1,0 +1,45 @@
+{
+  "scope": "historical-foundation-only",
+  "note": "Executado na fundação. A telemetria atual exige credencial de máquina, validada novamente na integração e no operations-smoke.",
+  "results": {
+    "openapi": {
+      "status": 200,
+      "version": "3.1.0"
+    },
+    "prometheus": {
+      "status": 200,
+      "jvmMemory": true,
+      "httpRequests": true
+    },
+    "rateLimit": {
+      "statuses": [
+        401,
+        401,
+        401,
+        401,
+        401,
+        401,
+        401,
+        401,
+        401,
+        401,
+        429,
+        429
+      ],
+      "retryAfter": "55"
+    },
+    "bodyLimit": {
+      "status": 413,
+      "body": {
+        "type": "about:blank",
+        "title": "Corpo da solicitação excede o limite",
+        "status": 413
+      }
+    },
+    "cors": {
+      "status": 401,
+      "allowOrigin": null,
+      "contentSecurityPolicy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+    }
+  }
+}

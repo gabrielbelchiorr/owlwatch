@@ -1,0 +1,64 @@
+{
+  "kind": "pg-dump-custom-and-isolated-restore",
+  "databaseMajor": 16,
+  "restoreDatabaseSuffix": "_restore_test",
+  "tables": {
+    "organizations": {
+      "sourceAfterDump": 9,
+      "restoredSnapshot": 9
+    },
+    "app_users": {
+      "sourceAfterDump": 10,
+      "restoredSnapshot": 10
+    },
+    "memberships": {
+      "sourceAfterDump": 10,
+      "restoredSnapshot": 10
+    },
+    "monitored_services": {
+      "sourceAfterDump": 5,
+      "restoredSnapshot": 5
+    },
+    "check_results": {
+      "sourceAfterDump": 177,
+      "restoredSnapshot": 175
+    },
+    "incidents": {
+      "sourceAfterDump": 13,
+      "restoredSnapshot": 13
+    },
+    "incident_events": {
+      "sourceAfterDump": 30,
+      "restoredSnapshot": 30
+    },
+    "notifications": {
+      "sourceAfterDump": 32,
+      "restoredSnapshot": 32
+    },
+    "audit_events": {
+      "sourceAfterDump": 39,
+      "restoredSnapshot": 39
+    },
+    "identity_tokens": {
+      "sourceAfterDump": 4,
+      "restoredSnapshot": 4
+    },
+    "mail_outbox": {
+      "sourceAfterDump": 24,
+      "restoredSnapshot": 24
+    },
+    "public_pages": {
+      "sourceAfterDump": 0,
+      "restoredSnapshot": 0
+    },
+    "mfa_recovery_codes": {
+      "sourceAfterDump": 20,
+      "restoredSnapshot": 20
+    },
+    "flyway_schema_history": {
+      "sourceAfterDump": 3,
+      "restoredSnapshot": 3
+    }
+  },
+  "result": "passed"
+}

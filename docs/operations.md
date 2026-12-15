@@ -1,0 +1,59 @@
+# Operação local e preparação de produção
+
+## Iniciar, parar e inspecionar
+
+Usar os comandos do README. `docker compose ... down` preserva volumes; `-v` apaga dados locais. Não alterar POSTGRES_PASSWORD de um volume existente esperando que a senha do banco mude automaticamente.
+
+A aplicação usa uma instância web e PostgreSQL. O scheduler e a outbox retomam trabalho vencido após leases expirarem. Monitorar atraso do scheduler, serviços sem dados recentes, erros de processamento, pool JDBC, heap e fila de e-mails. Não expor Prometheus, Grafana, Mailpit ou banco diretamente à internet.
+
+Grafana é provisionado com datasource Prometheus e oito painéis de JVM/HTTP/JDBC/motor/mail. Quatro regras Prometheus detectam indisponibilidade da API, scheduler parado, erros de processamento e pressão de heap. Encaminhamento de alertas de infraestrutura para um destino externo exige configuração operacional adicional; alertas de serviços já usam a central/outbox do Owlwatch.
+
+## Backups e restauração
+
+Instalar ferramentas PostgreSQL compatíveis com o servidor. Scripts não usam senha na linha de comando; `PGPASSWORD` deve vir do ambiente secreto. Não enviar dumps, segredos ou dados pessoais ao Git.
+
+```bash
+export PGHOST=localhost PGPORT=5432 PGUSER=owlwatch PGDATABASE=owlwatch
+# Definir PGPASSWORD no ambiente sem gravá-lo no histórico.
+sh scripts/backup.sh /caminho/novo-backup.dump
+```
+
+O script recusa sobrescrever arquivo. Criar previamente um banco **isolado** `owlwatch_restore_test`, depois:
+
+```bash
+export PGDATABASE=owlwatch_restore_test ALLOW_RESTORE_TEST=true
+sh scripts/restore-test.sh /caminho/novo-backup.dump
+```
+
+A restauração recusa destino sem o sufixo `_restore_test` e sem confirmação explícita via variável. Verificar schema, contagens, integridade e consultas antes de considerar o backup útil. A chave MFA é um segredo separado: dump sozinho não basta para recuperar fatores criptografados. Agendamento e cópia externa devem ser configurados na hospedagem aprovada.
+
+## Retenção
+
+A cada hora UTC, consolidar buckets horários e apagar até 5 mil resultados brutos mais antigos que sete dias. Agregados ficam 90 dias; notificações 90; outbox sete dias; tokens expirados são removidos depois de um dia. O limite por lote evita uma transação de delete sem limite, mas deve ser medido conforme volume. Backlog de retenção exige ajuste operacional.
+
+## Critérios antes de deploy
+
+1. Repositório e revisão de diff aprovados por Gabriel; pipeline remoto observado.
+2. Hospedagem/domínio/custos aprovados e backup do banco anterior, se existir.
+3. HTTPS, cookies Secure, trusted proxy, SMTP e egress comprovados.
+4. Usuário de banco runtime com privilégio mínimo, credencial de migração separada e limites de recursos.
+5. Testcontainers/PostgreSQL 17 e imagens Docker validados no ambiente final.
+6. Demo pública somente leitura com alvos fixos; sem dados reais ou controles de caos expostos ao visitante.
+7. Monitor externo e canal de plantão definidos para detectar queda do host inteiro.
+
+Os testes e ensaios que realmente ocorreram neste sandbox estão em `validation.md`. Configuração preparada não significa recurso contratado nem aplicação publicada.
+
+
+## Ensaio descartável de interrupções
+
+Com Docker Engine/Compose acessível, na raiz do projeto:
+
+```bash
+python3 scripts/operational_faults.py --allow-local-interruptions --output fault-results.json
+```
+
+O script usa `compose.fault-test.yaml`, cria um projeto de nome aleatório com banco **owlwatch_fault_test**, API localhost:18080 e alvo fixo isolado. Exige a flag, verifica labels antes de interromper containers e limpa somente os recursos que criou. Não aceita URL/banco/compose de produção. Se a porta estiver ocupada, escolha outra porta local com `--port`.
+
+Asserções: matar API com lease em andamento; exigir novo login após reinício; observar retomada após expiração do lease; preservar mensagem pendente na outbox; parar banco e observar readiness 503; reiniciar banco e comprovar novas checagens e ausência de duplicatas. SMTP fica desabilitado nesse ensaio: persistência da outbox não significa e-mail enviado.
+
+O teste pode levar alguns minutos, incluindo build e espera pelo lease de 45 segundos. O CI preparado executa o mesmo ensaio e anexa o JSON de resultado. A execução realmente realizada neste ambiente é descrita em validation-2026-11-04.md; execução nativa e execução Docker são evidências distintas.

@@ -1,0 +1,187 @@
+package dev.owlwatch.monitoring.application;
+
+import dev.owlwatch.incidents.application.IncidentService;
+import dev.owlwatch.monitoring.domain.ProbeResult;
+import dev.owlwatch.notifications.application.NotificationService;
+import dev.owlwatch.shared.OperationsChanged;
+import org.springframework.context.ApplicationEventPublisher;
+import dev.owlwatch.shared.persistence.Rows;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.*;
+import java.util.*;
+
+@Service
+public class CheckCoordinator {
+    private final JdbcTemplate db;
+    private final IncidentService incidents;
+    private final NotificationService notifications;
+    private final Clock clock;
+    private final ApplicationEventPublisher events;
+
+    public CheckCoordinator(
+            JdbcTemplate db,
+            IncidentService incidents,
+            NotificationService notifications,
+            Clock clock,
+            ApplicationEventPublisher events) {
+        this.db = db;
+        this.incidents = incidents;
+        this.notifications = notifications;
+        this.clock = clock;
+        this.events = events;
+    }
+
+    public record Task(
+            UUID id,
+            UUID org,
+            UUID lease,
+            Instant scheduled,
+            String name,
+            String endpoint,
+            int timeout,
+            int threshold,
+            int expected,
+            String content) {}
+
+    @Transactional
+    public List<Task> claim(int limit) {
+        if (limit < 1) return List.of();
+        var rows =
+                db.queryForList(
+                        "select * from monitored_services where enabled and next_check_at<=now() and (lease_until is null or lease_until<now()) order by next_check_at for update skip locked limit ?",
+                        Math.min(limit, 8));
+        var tasks = new ArrayList<Task>();
+        for (var row : rows) {
+            UUID lease = UUID.randomUUID();
+            UUID id = (UUID) row.get("id");
+            Instant scheduled = ((java.sql.Timestamp) row.get("next_check_at")).toInstant();
+            db.update(
+                    "update monitored_services set lease_token=?,lease_until=now()+interval '45 seconds',next_check_at=now()+make_interval(secs=>interval_seconds)+random()*interval '1 second' where id=?",
+                    lease,
+                    id);
+            tasks.add(
+                    new Task(
+                            id,
+                            (UUID) row.get("organization_id"),
+                            lease,
+                            scheduled,
+                            (String) row.get("name"),
+                            (String) row.get("endpoint"),
+                            ((Number) row.get("timeout_ms")).intValue(),
+                            ((Number) row.get("latency_threshold_ms")).intValue(),
+                            ((Number) row.get("expected_status")).intValue(),
+                            (String) row.get("expected_content")));
+        }
+        return tasks;
+    }
+
+    @Transactional
+    public boolean complete(Task task, ProbeResult result) {
+        var rows =
+                db.queryForList(
+                        "select * from monitored_services where id=? and organization_id=? and lease_token=? and lease_until>now() and enabled for update",
+                        task.id(),
+                        task.org(),
+                        task.lease());
+        if (rows.isEmpty()) return false;
+        var row = rows.getFirst();
+        int success = result.healthy() ? ((Number) row.get("successes")).intValue() + 1 : 0;
+        // "degraded" conta checagens consecutivas NÃO saudáveis (lentas ou com falha). Antes cada
+        // tipo zerava o outro e um serviço alternando falha/lentidão nunca abria incidente.
+        int degraded = !result.healthy() ? ((Number) row.get("degraded")).intValue() + 1 : 0;
+        int failure =
+                !result.healthy() && !result.degraded()
+                        ? ((Number) row.get("failures")).intValue() + 1
+                        : 0;
+        String status =
+                result.healthy()
+                        ? "UP"
+                        : failure >= 3
+                                ? "DOWN"
+                                : degraded >= 3 ? "DEGRADED" : (String) row.get("status");
+        Instant checked = clock.instant();
+        boolean maintenance =
+                Boolean.TRUE.equals(
+                        db.queryForObject(
+                                "select exists(select 1 from service_windows where organization_id=? and service_id=? and kind='MAINTENANCE' and cancelled_at is null and starts_at<=now() and ends_at>now())",
+                                Boolean.class,
+                                task.org(),
+                                task.id()));
+        int added =
+                db.update(
+                        "insert into check_results(id,organization_id,service_id,scheduled_at,checked_at,http_status,latency_ms,outcome,error_code,certificate_expires_at,slo_eligible) values (?,?,?,?,?,?,?,?,?,?,?) on conflict(service_id,scheduled_at) do nothing",
+                        UUID.randomUUID(),
+                        task.org(),
+                        task.id(),
+                        Rows.time(task.scheduled()),
+                        Rows.time(checked),
+                        result.httpStatus(),
+                        result.latencyMs(),
+                        result.outcome(),
+                        result.errorCode(),
+                        result.certificateExpiresAt() == null
+                                ? null
+                                : Rows.time(result.certificateExpiresAt()),
+                        !maintenance);
+        if (added == 0) {
+            db.update(
+                    "update monitored_services set lease_token=null,lease_until=null where id=? and lease_token=?",
+                    task.id(),
+                    task.lease());
+            return false;
+        }
+        db.update(
+                "update monitored_services set status=?,successes=?,degraded=?,failures=?,last_check_at=?,lease_token=null,lease_until=null where id=? and lease_token=?",
+                status,
+                success,
+                degraded,
+                failure,
+                Rows.time(checked),
+                task.id(),
+                task.lease());
+        incidents.transition(
+                task.org(), task.id(), task.name(), status, failure, degraded, success);
+        if (result.certificateExpiresAt() != null
+                && result.certificateExpiresAt().isBefore(checked.plus(Duration.ofDays(14))))
+            notifications.publish(
+                    task.org(),
+                    task.id(),
+                    task.id() + ":certificate:" + checked.atOffset(ZoneOffset.UTC).toLocalDate(),
+                    "WARNING",
+                    "Certificado próximo de vencer: " + task.name(),
+                    "Validade: " + result.certificateExpiresAt());
+        events.publishEvent(new OperationsChanged(task.org()));
+        return true;
+    }
+
+    /**
+     * Devolve um lease sem gravar resultado (falha interna do motor ou desligamento). A checagem
+     * volta para a fila em poucos segundos em vez de esperar o intervalo inteiro.
+     */
+    @Transactional
+    public void release(Task task) {
+        db.update(
+                "update monitored_services set lease_token=null,lease_until=null,next_check_at=least(next_check_at,now()+interval '5 seconds') where id=? and organization_id=? and lease_token=?",
+                task.id(),
+                task.org(),
+                task.lease());
+    }
+
+    @Transactional
+    public void reminders() {
+        var rows =
+                db.queryForList(
+                        "select i.id,i.organization_id,i.service_id,i.severity,s.name from incidents i join monitored_services s on s.id=i.service_id where i.status<>'RESOLVED' and i.opened_at<now()-interval '30 minutes' limit 100");
+        String hour = clock.instant().atOffset(ZoneOffset.UTC).toString().substring(0, 13);
+        for (var row : rows)
+            notifications.publish(
+                    (UUID) row.get("organization_id"),
+                    (UUID) row.get("service_id"),
+                    row.get("id") + ":reminder:" + hour,
+                    (String) row.get("severity"),
+                    "Incidente continua ativo: " + row.get("name"),
+                    "Consulte a timeline e o responsável; esta mensagem é limitada a uma por hora.");
+    }
+}

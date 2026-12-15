@@ -1,0 +1,135 @@
+{
+  "date": "2026-11-04",
+  "scope": "reports-accessibility-guided-demo-operational-recovery",
+  "backend": {
+    "unit": {
+      "totals": {
+        "tests": 66,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "suites": [
+        {
+          "suite": "dev.owlwatch.identity.AccountPolicyTest",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.identity.RegistrationServiceTest",
+          "tests": 2,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.identity.TotpTest",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.monitoring.EndpointPolicyTest",
+          "tests": 31,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.monitoring.SafeHttpProbeTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.reporting.application.CsvDocumentTest",
+          "tests": 12,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.shared.FixedWindowLimiterTest",
+          "tests": 4,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.shared.SessionAccessFilterTest",
+          "tests": 6,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "integration": {
+      "totals": {
+        "tests": 32,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "suites": [
+        {
+          "suite": "dev.owlwatch.identity.IdentityIT",
+          "tests": 9,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.identity.RegistrationConcurrencyIT",
+          "tests": 1,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.operations.IdentityLifecycleIT",
+          "tests": 7,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        },
+        {
+          "suite": "dev.owlwatch.operations.OperationsIT",
+          "tests": 15,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0
+        }
+      ]
+    },
+    "database": "PostgreSQL 17.11 native; Testcontainers/Docker not executed"
+  },
+  "web": {
+    "numTotalTests": 20,
+    "numPassedTests": 20,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "success": true
+  },
+  "browser": {
+    "uniquePassed": 12,
+    "allLatestResultsPassed": true,
+    "singleUninterruptedRun": false
+  },
+  "simulator": {
+    "tests": 3,
+    "passed": 3,
+    "failures": 0,
+    "scope": "local-loopback-http-only"
+  },
+  "operationalFaultChecks": {
+    "passed": 4,
+    "backend": "native-postgresql-17.11",
+    "databaseVersion": "17.11"
+  },
+  "totalUniqueTestsAndScenarios": 133
+}

@@ -1,0 +1,30 @@
+{
+  "grafana": {
+    "database": "ok",
+    "version": "13.3.0",
+    "commit": "6f8ce3c693b493043ebcd4787566d2b6b118b0f0",
+    "dashboardUid": "owlwatch-runtime",
+    "panels": 8,
+    "datasourceProvisioned": true
+  },
+  "prometheus": {
+    "apiScrapeUp": true,
+    "job": "owlwatch",
+    "scrapeIntervalSeconds": 15,
+    "schedulerGaugePresent": true
+  },
+  "api": {
+    "status": "UP"
+  },
+  "load": {
+    "kind": "local-read-smoke-not-capacity-benchmark",
+    "requests": 200,
+    "concurrency": 20,
+    "successful": 200,
+    "errors": 0,
+    "elapsedSeconds": 1.893,
+    "meanMs": 179.21,
+    "p50Ms": 131.27,
+    "p95Ms": 503.18
+  }
+}

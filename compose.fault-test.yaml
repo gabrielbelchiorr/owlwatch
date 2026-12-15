@@ -1,0 +1,43 @@
+name: owlwatch-fault-lab
+services:
+  db:
+    image: postgres:17.11-alpine
+    labels: { dev.owlwatch.testlab: 'true' }
+    environment:
+      POSTGRES_DB: owlwatch_fault_test
+      POSTGRES_USER: owlwatch
+      POSTGRES_PASSWORD: ${OP_FAULT_PASSWORD:?Use scripts/operational_faults.py}
+    volumes: [fault_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U owlwatch -d owlwatch_fault_test']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    networks: [fault_lab]
+  api:
+    build: ./apps/api
+    labels: { dev.owlwatch.testlab: 'true' }
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/owlwatch_fault_test
+      DB_USERNAME: owlwatch
+      DB_PASSWORD: ${OP_FAULT_PASSWORD:?Use scripts/operational_faults.py}
+      SPRING_PROFILES_ACTIVE: dev,demo
+      DEMO_BASE_URL: http://simulator:9090
+      MAIL_ENABLED: 'false'
+    ports: ['127.0.0.1:${OP_FAULT_PORT:-18080}:8080']
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [fault_lab]
+  simulator:
+    image: python:3.12-alpine
+    labels: { dev.owlwatch.testlab: 'true' }
+    command: [python, /app/simulator.py]
+    volumes: ['./demo/simulator.py:/app/simulator.py:ro']
+    user: '1000:1000'
+    read_only: true
+    cap_drop: [ALL]
+    networks: [fault_lab]
+networks:
+  fault_lab: { internal: true }
+volumes:
+  fault_data:

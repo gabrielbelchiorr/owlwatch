@@ -1,0 +1,31 @@
+{
+  "scope": "isolated-operational-fault-lab",
+  "backend": "native-postgresql-17.11",
+  "checks": [
+    {
+      "name": "abrupt-api-restart-and-expired-lease",
+      "passed": true,
+      "userPreserved": true,
+      "sessionRequiredNewLogin": true
+    },
+    {
+      "name": "pending-outbox-preserved-across-restart",
+      "passed": true,
+      "pendingMessages": 3,
+      "deliveryEnabled": false
+    },
+    {
+      "name": "readiness-with-database-offline",
+      "passed": true,
+      "status": 503
+    },
+    {
+      "name": "database-recovery-resumes-monitoring",
+      "passed": true,
+      "duplicateResults": 0,
+      "duplicateActiveIncidents": 0
+    }
+  ],
+  "passed": true,
+  "databaseVersion": "17.11"
+}

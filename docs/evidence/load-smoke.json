@@ -1,0 +1,11 @@
+{
+  "kind": "local-read-smoke-not-capacity-benchmark",
+  "requests": 200,
+  "concurrency": 20,
+  "successful": 200,
+  "errors": 0,
+  "elapsedSeconds": 1.893,
+  "meanMs": 179.21,
+  "p50Ms": 131.27,
+  "p95Ms": 503.18
+}

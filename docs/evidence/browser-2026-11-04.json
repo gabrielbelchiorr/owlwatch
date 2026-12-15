@@ -1,0 +1,117 @@
+{
+  "scope": "unique-scenarios-across-executions",
+  "note": "Initial full run: 9 passed/3 failed. Follow-up: 2 passed/2 failed. After correcting ambiguous selectors, the 4 affected scenarios passed. This is not one uninterrupted 12-pass run.",
+  "runs": [
+    {
+      "startTime": "2026-11-04T16:36:21.356Z",
+      "duration": 366204.699,
+      "expected": 9,
+      "skipped": 0,
+      "unexpected": 3,
+      "flaky": 0
+    },
+    {
+      "startTime": "2026-11-04T16:43:50.132Z",
+      "duration": 329554.163,
+      "expected": 2,
+      "skipped": 0,
+      "unexpected": 2,
+      "flaky": 0
+    },
+    {
+      "startTime": "2026-11-04T16:58:57.830Z",
+      "duration": 96850.509,
+      "expected": 4,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    }
+  ],
+  "uniquePassed": 12,
+  "scenarios": [
+    {
+      "file": "accessibility.spec.ts",
+      "title": "workspace routes have labelled controls and mobile navigation retains keyboard focus",
+      "project": "desktop",
+      "status": "passed",
+      "durationMs": 7805
+    },
+    {
+      "file": "accessibility.spec.ts",
+      "title": "workspace routes have labelled controls and mobile navigation retains keyboard focus",
+      "project": "mobile",
+      "status": "passed",
+      "durationMs": 6461
+    },
+    {
+      "file": "forms.spec.ts",
+      "title": "operational forms, exports, postmortem and MFA use the real API",
+      "project": "desktop",
+      "status": "passed",
+      "durationMs": 37635
+    },
+    {
+      "file": "forms.spec.ts",
+      "title": "operational forms, exports, postmortem and MFA use the real API",
+      "project": "mobile",
+      "status": "passed",
+      "durationMs": 37942
+    },
+    {
+      "file": "guided.spec.ts",
+      "title": "guided interview confirms stages only from actual probes and a recovered incident",
+      "project": "desktop",
+      "status": "passed",
+      "durationMs": 93274
+    },
+    {
+      "file": "guided.spec.ts",
+      "title": "guided interview confirms stages only from actual probes and a recovered incident",
+      "project": "mobile",
+      "status": "passed",
+      "durationMs": 88730
+    },
+    {
+      "file": "identity.spec.ts",
+      "title": "creates organization, signs in, reads real audit and signs out",
+      "project": "desktop",
+      "status": "passed",
+      "durationMs": 2684
+    },
+    {
+      "file": "identity.spec.ts",
+      "title": "creates organization, signs in, reads real audit and signs out",
+      "project": "mobile",
+      "status": "passed",
+      "durationMs": 2547
+    },
+    {
+      "file": "operations.spec.ts",
+      "title": "monitors a demo service, opens one incident, recovers and shows the timeline",
+      "project": "desktop",
+      "status": "passed",
+      "durationMs": 39287
+    },
+    {
+      "file": "operations.spec.ts",
+      "title": "public demo is server-enforced read only",
+      "project": "desktop",
+      "status": "passed",
+      "durationMs": 1435
+    },
+    {
+      "file": "operations.spec.ts",
+      "title": "monitors a demo service, opens one incident, recovers and shows the timeline",
+      "project": "mobile",
+      "status": "passed",
+      "durationMs": 37443
+    },
+    {
+      "file": "operations.spec.ts",
+      "title": "public demo is server-enforced read only",
+      "project": "mobile",
+      "status": "passed",
+      "durationMs": 1400
+    }
+  ]
+}

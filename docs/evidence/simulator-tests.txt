@@ -1,0 +1,8 @@
+test_arbitrary_control_destination_is_rejected (test_simulator.SimulatorTest.test_arbitrary_control_destination_is_rejected) ... ok
+test_burst_issues_bounded_http_requests_to_own_server (test_simulator.SimulatorTest.test_burst_issues_bounded_http_requests_to_own_server) ... ok
+test_scenario_transitions_and_recovers_without_waiting_eighty_seconds (test_simulator.SimulatorTest.test_scenario_transitions_and_recovers_without_waiting_eighty_seconds) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.696s
+
+OK

@@ -1,0 +1,185 @@
+import { request } from './api';
+export type Service = {
+  id: string;
+  name: string;
+  description: string;
+  endpoint: string;
+  environment: string;
+  ownerName: string;
+  tags: string;
+  criticality: string;
+  intervalSeconds: number;
+  timeoutMs: number;
+  latencyThresholdMs: number;
+  expectedStatus: number;
+  expectedContent: string;
+  runbook: string;
+  sloTarget: number;
+  enabled: boolean;
+  publicVisible: boolean;
+  status: string;
+  lastCheckAt: string | null;
+};
+export type Check = {
+  id: string;
+  checkedAt: string;
+  httpStatus: number | null;
+  latencyMs: number | null;
+  outcome: string;
+  errorCode: string | null;
+};
+export type Metrics = {
+  total: number;
+  eligible: number;
+  healthy: number;
+  failures: number;
+  timeouts: number;
+  meanLatencyMs: number | null;
+  p50: number | null;
+  p95: number | null;
+  successRate: number | null;
+  estimatedCoverage: number | null;
+  coverageNote: string;
+};
+export type Point = {
+  bucket: string;
+  total: number;
+  healthy: number;
+  failures: number;
+  meanLatencyMs: number | null;
+  p95: number | null;
+};
+export type Incident = {
+  id: string;
+  serviceId: string;
+  serviceName: string;
+  status: string;
+  severity: string;
+  title: string;
+  openedAt: string;
+  acknowledgedAt: string | null;
+  resolvedAt: string | null;
+  assignedTo: string | null;
+  assignedName?: string | null;
+  source?: 'AUTOMATIC' | 'MANUAL';
+  reopenedCount?: number;
+  resolutionNote: string;
+  postmortem: string;
+  runbook?: string;
+  events?: {
+    id: string;
+    eventType: string;
+    message: string;
+    occurredAt: string;
+    actorName?: string | null;
+  }[];
+};
+export type Notice = {
+  id: string;
+  severity: string;
+  title: string;
+  message: string;
+  createdAt: string;
+  readAt: string | null;
+};
+export type MaintenanceWindow = {
+  id: string;
+  kind: string;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  cancelledAt?: string;
+};
+export type Annotation = { id: string; kind: string; message: string; occurredAt: string };
+export type Member = {
+  id: string;
+  displayName: string;
+  email: string;
+  role: string;
+  emailVerified: boolean;
+};
+export type Slo = {
+  target: number;
+  windowDays: number;
+  samples: number;
+  successRate: number | null;
+  budgetRemainingPercent: number | null;
+  burn1h: number | null;
+  burn5m: number | null;
+  burn6h: number | null;
+  burn30m: number | null;
+  sufficientData: boolean;
+};
+export type Dashboard = {
+  services: Service[];
+  counts: Record<string, number>;
+  activeIncidents: number;
+  metrics: Metrics;
+  series: Point[];
+  engine: { overdue: number; stale: number };
+  generatedAt: string;
+  timeline: {
+    id: string;
+    eventType: string;
+    message: string;
+    occurredAt: string;
+    serviceName: string;
+  }[];
+  incidentMetrics: {
+    mttaSeconds: number | null;
+    mttrSeconds: number | null;
+    incidentCount: number;
+  };
+};
+export type ServiceReport = {
+  service: Service;
+  metrics: Metrics;
+  series: Point[];
+  slo: Slo;
+  annotations: Annotation[];
+  windows: MaintenanceWindow[];
+  certificateExpiresAt: { certificateExpiresAt: string }[];
+};
+export function mutate<T = void>(path: string, body?: unknown, method = 'POST') {
+  return request<T>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+export const ops = {
+  dashboard: (hours: number, environment = '', status = '') =>
+    request<Dashboard>(
+      `/api/v1/reporting/dashboard?${new URLSearchParams({ hours: String(hours), environment, status })}`,
+    ),
+  services: () => request<Service[]>('/api/v1/services'),
+  service: (id: string, hours: number) =>
+    request<ServiceReport>(`/api/v1/reporting/services/${id}?hours=${hours}`),
+  checks: (id: string, hours: number, page = 0) =>
+    request<Check[]>(`/api/v1/services/${id}/checks?hours=${hours}&page=${page}`),
+  save: (data: Omit<Service, 'id' | 'status' | 'lastCheckAt'>, id?: string) =>
+    mutate<Service>(`/api/v1/services${id ? '/' + id : ''}`, data, id ? 'PUT' : 'POST'),
+  incidents: (status = '', page = 0) =>
+    request<Incident[]>(`/api/v1/incidents?${new URLSearchParams({ status, page: String(page) })}`),
+  openIncident: (body: { serviceId: string; severity: string; title: string; message: string }) =>
+    mutate<{ id: string }>('/api/v1/incidents', body),
+  deleteService: (id: string) =>
+    mutate(`/api/v1/services/${encodeURIComponent(id)}`, undefined, 'DELETE'),
+  incident: (id: string) => request<Incident>(`/api/v1/incidents/${id}`),
+  notifications: () => request<Notice[]>('/api/v1/notifications'),
+  team: () => request<Member[]>('/api/v1/account/team'),
+  account: () =>
+    request<{
+      id: string;
+      displayName: string;
+      email: string;
+      emailVerified: boolean;
+      mfaEnabled: boolean;
+      mfaAvailable: boolean;
+    }>('/api/v1/account'),
+  preferences: () =>
+    request<{ emailEnabled: boolean; minimumSeverity: string }>(
+      '/api/v1/notifications/preferences',
+    ),
+  config: () => request<{ demoEnabled: boolean }>('/api/v1/public/config'),
+};

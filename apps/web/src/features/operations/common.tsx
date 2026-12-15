@@ -1,0 +1,289 @@
+import { useEffect, useState, useId, type ReactNode } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button, ErrorNotice, LoadingState } from '../../components/ui';
+import { mutate, type Metrics, type Point } from '../../lib/operations';
+export { Button, ErrorNotice, LoadingState };
+export const format = (value: number | null | undefined, suffix = '') =>
+  value == null
+    ? '—'
+    : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(value)}${suffix}`;
+export const date = (value: string | null | undefined) =>
+  value ? new Date(value).toLocaleString('pt-BR') : '—';
+/** Durações legíveis para MTTA/MTTR e incidentes: "45 s", "12 min", "3 h 05 min", "2 d 4 h". */
+export function duration(seconds: number | null | undefined) {
+  if (seconds == null || !Number.isFinite(seconds)) return '—';
+  const total = Math.max(0, Math.round(seconds));
+  if (total < 60) return `${total} s`;
+  const minutes = Math.floor(total / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} h ${String(minutes % 60).padStart(2, '0')} min`;
+  return `${Math.floor(hours / 24)} d ${hours % 24} h`;
+}
+/** Rótulos de evento são substantivos para não colidir com os nomes de estado (Reconhecido...). */
+export const eventNames: Record<string, string> = {
+  OPENED: 'Abertura',
+  REOPENED: 'Reabertura',
+  ESCALATED: 'Escalonamento',
+  RECOVERED: 'Recuperação automática',
+  ACKNOWLEDGE: 'Reconhecimento',
+  ASSIGN: 'Atribuição de responsável',
+  COMMENT: 'Comentário',
+  RESOLVE: 'Resolução manual',
+  RESOLVED: 'Resolução',
+  POSTMORTEM: 'Revisão pós-incidente',
+};
+export const statusNames: Record<string, string> = {
+  UP: 'Saudável',
+  DOWN: 'Indisponível',
+  DEGRADED: 'Degradado',
+  UNKNOWN: 'Sem dados recentes',
+  PAUSED: 'Pausado',
+  OPEN: 'Aberto',
+  ACKNOWLEDGED: 'Reconhecido',
+  RESOLVED: 'Resolvido',
+  HEALTHY: 'Saudável',
+  FAILED: 'Falha',
+  WARNING: 'Atenção',
+  CRITICAL: 'Crítico',
+  RECOVERED: 'Recuperado',
+};
+export function Status({ value }: { value: string }) {
+  return (
+    <span className={`op-status status-${value.toLowerCase()}`}>
+      <span className="tiny-dot" />
+      {statusNames[value] ?? value}
+    </span>
+  );
+}
+export function Heading({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="page-heading">
+      <div>
+        <span className="eyebrow">OPERAÇÃO EM CONTEXTO</span>
+        <h1>{title}</h1>
+        <p>{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+export function Panel({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
+  const headingId = useId();
+  return (
+    <section className="panel op-panel" aria-labelledby={headingId}>
+      <div className="panel-heading">
+        <h2 id={headingId}>{title}</h2>
+        {action}
+      </div>
+      <div className="op-panel-body">{children}</div>
+    </section>
+  );
+}
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="op-empty">{children}</div>;
+}
+export function useAction<T = unknown>(path: string, method = 'POST') {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: T) => mutate(path, body, method),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['ops'] });
+      void client.invalidateQueries({ queryKey: ['account'] });
+    },
+  });
+}
+export function Feedback({
+  mutation,
+}: {
+  mutation: { isError: boolean; error: Error | null; isSuccess: boolean };
+}) {
+  return mutation.isError ? (
+    <ErrorNotice>{mutation.error?.message}</ErrorNotice>
+  ) : mutation.isSuccess ? (
+    <p role="status" className="op-success">
+      Alteração concluída.
+    </p>
+  ) : null;
+}
+export function useLiveRefresh() {
+  const client = useQueryClient();
+  const [connected, setConnected] = useState(false);
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') return;
+    const stream = new EventSource('/api/v1/events');
+    const refresh = () => {
+      setConnected(true);
+      void client.invalidateQueries({ queryKey: ['ops'] });
+    };
+    stream.addEventListener('refresh', refresh);
+    stream.onopen = refresh;
+    stream.onerror = () => setConnected(false);
+    return () => stream.close();
+  }, [client]);
+  return connected;
+}
+export function MetricCards({ metrics }: { metrics: Metrics }) {
+  return (
+    <div className="op-metrics">
+      {[
+        ['Sucesso das checagens', format(metrics.successRate, '%')],
+        ['Latência p50', format(metrics.p50, ' ms')],
+        ['Latência p95', format(metrics.p95, ' ms')],
+        ['Timeouts', format(metrics.timeouts)],
+        ['Cobertura estimada', format(metrics.estimatedCoverage, '%')],
+        ['Amostras', format(metrics.total)],
+      ].map(([label, value]) => (
+        <div className="op-metric" key={label}>
+          <span>{label}</span>
+          <strong>{value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+export function Chart({ points }: { points: Point[] }) {
+  const [index, setIndex] = useState(0);
+  const [showP95, setShowP95] = useState(true);
+  useEffect(() => setIndex((i) => Math.min(i, Math.max(0, points.length - 1))), [points.length]);
+  if (!points.length) return <Empty>Sem amostras de desempenho neste período.</Empty>;
+  const selected = points[Math.min(index, points.length - 1)],
+    start = Date.parse(points[0].bucket),
+    end = Date.parse(points[points.length - 1].bucket);
+  const max = Math.max(1, ...points.flatMap((p) => [p.meanLatencyMs ?? 0, p.p95 ?? 0]));
+  const x = (p: Point) =>
+      40 + ((Date.parse(p.bucket) - start) / Math.max(60000, end - start)) * 720,
+    y = (n: number) => 175 - (n / max) * 145;
+  function line(field: 'meanLatencyMs' | 'p95') {
+    let previous = 0;
+    return points
+      .map((p) => {
+        const time = Date.parse(p.bucket),
+          value = p[field];
+        const segment =
+          value == null
+            ? ''
+            : `${previous && time - previous <= 90000 ? 'L' : 'M'}${x(p)},${y(value)} `;
+        previous = value == null ? 0 : time;
+        return segment;
+      })
+      .join('');
+  }
+  return (
+    <div className="op-chart">
+      <div className="op-chart-tools">
+        <span>Latência por minuto observado · ms</span>
+        <label>
+          <input type="checkbox" checked={showP95} onChange={(e) => setShowP95(e.target.checked)} />{' '}
+          Mostrar p95
+        </label>
+      </div>
+      <svg
+        viewBox="0 0 800 205"
+        role="img"
+        aria-label="Gráfico de latência média e p95; interrupções na linha representam lacunas de coleta."
+        onPointerMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          const target = ((e.clientX - box.x) / box.width) * 800;
+          let closest = 0;
+          for (let i = 1; i < points.length; i++)
+            if (Math.abs(x(points[i]) - target) < Math.abs(x(points[closest]) - target))
+              closest = i;
+          setIndex(closest);
+        }}
+      >
+        {[0, 0.5, 1].map((f) => (
+          <g key={f}>
+            <line x1="40" x2="760" y1={y(max * f)} y2={y(max * f)} stroke="#2b3747" />
+            <text x="4" y={y(max * f) - 5} fill="#a0aec0" fontSize="11">
+              {Math.round(max * f)}
+            </text>
+          </g>
+        ))}
+        <path d={line('meanLatencyMs')} fill="none" stroke="#7dd3b0" strokeWidth="2" />
+        {showP95 && (
+          <path
+            d={line('p95')}
+            fill="none"
+            stroke="#e8c486"
+            strokeWidth="1.5"
+            strokeDasharray="5 3"
+          />
+        )}
+        <line
+          x1={x(selected)}
+          x2={x(selected)}
+          y1="25"
+          y2="180"
+          stroke="#a0aec0"
+          strokeDasharray="3 4"
+        />
+      </svg>
+      <div className="op-chart-selection">
+        <Button
+          variant="ghost"
+          disabled={index === 0}
+          onClick={() => setIndex(Math.max(0, index - 1))}
+        >
+          Anterior
+        </Button>
+        <span aria-live="polite" aria-atomic="true">
+          {date(selected.bucket)} · Média {format(selected.meanLatencyMs, ' ms')} · p95{' '}
+          {format(selected.p95, ' ms')} · {selected.total} checagens
+        </span>
+        <Button
+          variant="ghost"
+          disabled={index >= points.length - 1}
+          onClick={() => setIndex(Math.min(points.length - 1, index + 1))}
+        >
+          Próxima
+        </Button>
+      </div>
+      <details>
+        <summary>Ver dados em tabela</summary>
+        <div className="table-scroll" tabIndex={0} role="region" aria-label="Dados do gráfico">
+          <table>
+            <caption className="sr-only">Latência e falhas por minuto observado</caption>
+            <thead>
+              <tr>
+                <th>Minuto</th>
+                <th>Média</th>
+                <th>p95</th>
+                <th>Falhas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {points.slice(-100).map((p) => (
+                <tr key={p.bucket}>
+                  <td>{date(p.bucket)}</td>
+                  <td>{format(p.meanLatencyMs, ' ms')}</td>
+                  <td>{format(p.p95, ' ms')}</td>
+                  <td>{p.failures}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="field-hint">
+          Até 100 minutos recentes na tabela; o gráfico usa todas as amostras do período.
+        </p>
+      </details>
+    </div>
+  );
+}

@@ -1,0 +1,8 @@
+Resumo extraído do relatório Playwright, 2026-11-02
+PASS [desktop] creates organization, signs in, reads real audit and signs out (5.93s)
+PASS [mobile] creates organization, signs in, reads real audit and signs out (4.59s)
+PASS [desktop] monitors a demo service, opens one incident, recovers and shows the timeline (43.64s)
+PASS [desktop] public demo is server-enforced read only (2.10s)
+PASS [mobile] monitors a demo service, opens one incident, recovers and shows the timeline (40.02s)
+PASS [mobile] public demo is server-enforced read only (3.78s)
+6 passaram, 0 falharam, 0 ignorados, 0 flaky.

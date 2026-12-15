@@ -1,0 +1,63 @@
+# API · incremento operacional
+
+Base `/api/v1`. Sessão HttpOnly com cookie `OWLWATCH_SESSION`, mesma origem e CSRF nas mutações. Primeiro obter `GET /auth/csrf`; enviar `X-CSRF-TOKEN`; renovar após login, logout, troca de organização e confirmação de MFA. Login é form URL-encoded (`email`, `password`, `code` opcional para MFA); demais entradas são JSON.
+
+| Rotas | Permissão e comportamento |
+| --- | --- |
+| `GET /auth/csrf`, `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` | Fluxos da fundação; cadastro cria organização própria e ADMIN; `me` inclui `readOnly`. Login: 429 após 10 falhas/15 min na mesma conta |
+| `POST /access/recovery` | Público + CSRF + rate limit; resposta uniforme 202 |
+| `POST /access/reset` | Público + CSRF; `{token,password}`, uso único e revogação |
+| `POST /access/verify` | Público + CSRF; `{token}`; confirma o e-mail sem sessão (token vinculado ao usuário) |
+| `POST /access/invite/preview` | Público + CSRF; `{token}` → organização, papel, e-mail e se já existe conta |
+| `POST /access/invite` | Público + CSRF; `{token,displayName,password}`; cria a conta com o e-mail do token (201) |
+| `GET /account`, `POST /account/verification`, `POST /account/verify` | Conta autenticada; confirmação por `{token}` |
+| `GET /account/organizations`, `POST /account/organizations/{id}/switch` | Membership obrigatória; sessão e CSRF renovados |
+| `GET /account/team` | Lista de membros da organização atual |
+| `POST /account/invites`, `PUT /account/team/{id}` | ADMIN; convite `{email,role}`, alteração `{role,remove}`; protege último ADMIN |
+| `POST /account/accept-invite` | Autenticado, token e e-mail da conta precisam coincidir |
+| `POST /account/revoke-sessions` | Revoga todas as sessões do usuário |
+| `POST /account/mfa/begin` | `{password}`; entrega segredo/otpauth para configuração manual |
+| `POST /account/mfa/confirm` | `{code}`; ativa MFA e entrega dez códigos uma vez |
+| `POST /account/mfa/disable` | `{password,code}`; desativa e revoga sessões |
+| `GET /services`, `GET /services/{id}` | Todos os papéis; listagem até 100 com filtros environment/status |
+| `POST /services`, `PUT /services/{id}` | ADMIN/OPERATOR; payload do catálogo |
+| `POST /services/{id}/enabled` | ADMIN/OPERATOR; `{enabled}`; invalida lease |
+| `DELETE /services/{id}` | ADMIN; 204; remove checagens, incidentes, janelas e anotações; mantém a auditoria |
+| `GET /services/{id}/checks?hours=24&page=0` | Até 100 resultados por página, período 1–168 h |
+| `GET/POST /services/{id}/windows`, `DELETE /services/{id}/windows/{window}` | Consulta ou agendamento/cancelamento, escrita ADMIN/OPERATOR |
+| `GET/POST /services/{id}/annotations` | Consulta ou anotação `{kind,message}`; escrita ADMIN/OPERATOR |
+| `GET /reporting/dashboard?hours=24&environment=&status=` | Snapshot com serviços, métricas, gráficos, timeline, SLO operacional e atrasos |
+| `GET /reporting/services/{id}?hours=24`, `GET /reporting/services/{id}/hourly` | Relatório, SLO e agregados horários até 90 dias |
+| `GET /events` | SSE autenticado; evento `refresh` só quando algo mudou na organização (após o commit, no máximo a cada 3 s) e comentário keep-alive a cada 15 s; refazer consultas ao reconectar |
+| `GET /incidents?status=&page=0`, `GET /incidents/{id}` | Histórico, timeline e runbook |
+| `POST /incidents` | ADMIN/OPERATOR; abertura manual `{serviceId,severity,title,message}`; 400 se já houver incidente ativo |
+| `POST /incidents/{id}/actions` | ADMIN/OPERATOR; `{action,message,assigneeId}` |
+| `GET /notifications`, `POST /notifications/{id}/read` | Somente notificações do próprio usuário e tenant |
+| `GET/PUT /notifications/preferences` | `{emailEnabled,minimumSeverity}`; e-mail exige endereço confirmado |
+| `GET /notifications/deliveries` | ADMIN; estado e tentativas, sem corpo/token de e-mail |
+| `GET/PUT /status-page` | ADMIN; `{slug,title,enabled}` |
+| `GET /public/status/{slug}` | Público; somente nomes/estados opt-in |
+| `GET /public/config` | Público; informa se demo está habilitada |
+| `POST /demo/access` | Público + CSRF/rate limit; VIEWER fixo somente leitura, fora de prod |
+| `POST /demo/scenario` | ADMIN, somente demo; `{mode}` de catálogo fixo |
+| `GET /audit?page=0&size=20` | ADMIN do tenant; paginação até 100 |
+
+Catálogo de serviço: `name`, `description`, `endpoint`, `environment` (PRODUCTION/STAGING/DEVELOPMENT), `ownerName`, `tags`, `criticality` (LOW/MEDIUM/HIGH), `intervalSeconds`, `timeoutMs`, `latencyThresholdMs`, `expectedStatus`, `expectedContent`, `runbook`, `sloTarget`, `enabled`, `publicVisible`.
+
+Ações de incidente: ACKNOWLEDGE, ASSIGN, COMMENT, RESOLVE, POSTMORTEM. Incidentes têm `source` (AUTOMATIC/MANUAL) e `reopenedCount`. Os manuais não são resolvidos por checagens saudáveis. Os automáticos reabrem se o serviço voltar a falhar até 30 minutos depois da recuperação e ainda não houver revisão. O detalhe inclui `assignedName` e `actorName` em cada evento. Janela: `{kind:MAINTENANCE|SILENCE,startsAt,endsAt,reason}` com timestamps ISO-8601. Anotações: DEPLOY, CHANGE, NOTE.
+
+`/actuator/health`, `/liveness` e `/readiness` são públicos e sem detalhes. `/actuator/prometheus` exige `Authorization: Bearer <credencial de máquina>`; cookie de ADMIN não dá esse acesso. Swagger/OpenAPI só em dev e ADMIN. Documentação de controllers é gerada; endpoints de login/logout do filtro seguem o contrato acima.
+
+Erros Problem Details: 400 validação/política; 401 autenticação/sessão revogada; 403 CSRF/permissão/read-only; 404 recurso não visível; 409 conflito; 413 corpo acima de 16 KiB; 429 limite, com Retry-After. Não refletir senha, hash, SQL ou stack trace. Correlacionar pelo header `X-Correlation-ID`.
+
+
+## Exportações autenticadas
+
+- `GET /api/v1/exports/services/{id}/checks.csv?hours=24`: checagens do serviço acessível, período 1–168 horas.
+- `GET /api/v1/exports/incidents.csv?hours=168&status=OPEN`: resumo de incidentes abertos no período, filtro opcional OPEN/ACKNOWLEDGED/RESOLVED.
+
+ADMIN, OPERATOR e VIEWER podem exportar recursos do próprio tenant; conta anônima recebe 401 e recurso estrangeiro 404. Não existe parâmetro organizationId que amplie acesso. Resultados em uma única consulta, ordenados do mais recente ao mais antigo, com limite de 10.000 linhas e corte temporal no servidor. Um resultado com truncamento não representa o histórico completo.
+
+CSV UTF-8 com BOM, vírgula, aspas RFC 4180 e datas UTC. Headers: Content-Disposition attachment, Cache-Control no-store, X-Export-Limit, X-Export-Truncated e X-Export-Generated-At. A interface avisa quando o limite exige reduzir o período. Textos que poderiam iniciar fórmulas de planilha são neutralizados com apóstrofo.
+
+Relatório individual usa `GET /api/v1/incidents/{id}` e revisão estruturada usa a ação POSTMORTEM existente. A rota web `/incidents/{id}/report` mantém autenticação e autorização; não é uma página pública. `/demo-guide` usa somente o adaptador demo existente e exige ADMIN para controlar o cenário.

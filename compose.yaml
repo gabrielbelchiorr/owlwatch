@@ -1,0 +1,73 @@
+name: owlwatch
+services:
+  db:
+    image: postgres:17.11-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-owlwatch}
+      POSTGRES_USER: ${POSTGRES_USER:-owlwatch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copie .env.example para .env e defina POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    profiles: [full]
+    build: ./apps/api
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-owlwatch}
+      DB_USERNAME: ${POSTGRES_USER:-owlwatch}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      SESSION_COOKIE_SECURE: "false"
+      # Todo acesso de navegador passa pelo nginx (web); a API confia no X-Forwarded-For
+      # somente quando o par TCP é um proxy interno. Ver docs/adr/0007.
+      FORWARD_HEADERS_STRATEGY: native
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
+      ALLOWED_MONITOR_HOSTS: ${ALLOWED_MONITOR_HOSTS:-}
+      ENGINE_ENABLED: ${ENGINE_ENABLED:-true}
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-owlwatch@example.test}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8080}:8080"
+    healthcheck:
+      # busybox wget existe na imagem temurin alpine; readiness inclui o PostgreSQL.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 40s
+    # O motor espera até 12 s pelas checagens em andamento antes de interromper (ADR 0007).
+    stop_grace_period: 30s
+    init: true
+    restart: unless-stopped
+
+  web:
+    profiles: [full]
+    build: ./apps/web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    init: true
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

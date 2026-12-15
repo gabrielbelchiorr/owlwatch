@@ -1,0 +1,38 @@
+services:
+  api:
+    environment:
+      SPRING_PROFILES_ACTIVE: dev,demo
+      DEMO_BASE_URL: http://simulator:9090
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      MAIL_ENABLED: "true"
+      OWLWATCH_MFA_KEY_FILE: /run/secrets/mfa_key
+      OWLWATCH_TELEMETRY_KEY_FILE: /run/secrets/telemetry_key
+    secrets: [mfa_key,telemetry_key]
+    networks: [default,demo_targets]
+    depends_on:
+      simulator:
+        condition: service_started
+      mailpit:
+        condition: service_started
+  simulator:
+    image: python:3.12-alpine
+    user: "1000:1000"
+    command: ["python","/app/simulator.py"]
+    volumes: ["./demo/simulator.py:/app/simulator.py:ro"]
+    networks: [demo_targets]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  mailpit:
+    image: axllent/mailpit:v1.33.0
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [default]
+networks:
+  demo_targets:
+    internal: true
+secrets:
+  mfa_key:
+    file: ./.secrets/mfa_key
+  telemetry_key:
+    file: ./.secrets/telemetry_key

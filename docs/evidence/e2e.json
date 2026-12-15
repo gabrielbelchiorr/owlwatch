@@ -1,0 +1,58 @@
+{
+  "stats": {
+    "total": 6,
+    "expected": 6,
+    "unexpected": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "ok": true
+  },
+  "projects": [
+    "desktop",
+    "mobile"
+  ],
+  "tests": [
+    {
+      "title": "creates organization, signs in, reads real audit and signs out",
+      "projectName": "desktop",
+      "duration": 5932,
+      "outcome": "expected",
+      "ok": true
+    },
+    {
+      "title": "creates organization, signs in, reads real audit and signs out",
+      "projectName": "mobile",
+      "duration": 4595,
+      "outcome": "expected",
+      "ok": true
+    },
+    {
+      "title": "monitors a demo service, opens one incident, recovers and shows the timeline",
+      "projectName": "desktop",
+      "duration": 43644,
+      "outcome": "expected",
+      "ok": true
+    },
+    {
+      "title": "public demo is server-enforced read only",
+      "projectName": "desktop",
+      "duration": 2101,
+      "outcome": "expected",
+      "ok": true
+    },
+    {
+      "title": "monitors a demo service, opens one incident, recovers and shows the timeline",
+      "projectName": "mobile",
+      "duration": 40020,
+      "outcome": "expected",
+      "ok": true
+    },
+    {
+      "title": "public demo is server-enforced read only",
+      "projectName": "mobile",
+      "duration": 3780,
+      "outcome": "expected",
+      "ok": true
+    }
+  ]
+}
