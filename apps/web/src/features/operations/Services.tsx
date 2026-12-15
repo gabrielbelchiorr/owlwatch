@@ -360,7 +360,7 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
         <Panel title="Meta de confiabilidade">
           <dl className="op-dl">
             <dt>SLO de checagens · {slo.windowDays} dias</dt>
-            <dd>{slo.target}%</dd>
+            <dd>{format(slo.target, '%')}</dd>
             <dt>Sucesso observado</dt>
             <dd>{format(slo.successRate, '%')}</dd>
             <dt>Orçamento restante</dt>

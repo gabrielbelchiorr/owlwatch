@@ -9,7 +9,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact && (
         <span>
-          Ops<span className="brand-light">Pilot</span>
+          Owl<span className="brand-light">watch</span>
         </span>
       )}
     </span>

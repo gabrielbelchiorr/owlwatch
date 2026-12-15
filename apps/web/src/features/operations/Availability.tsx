@@ -54,8 +54,8 @@ export function AvailabilityStrip({ data, target }: { data: Availability; target
       </div>
       <p className="op-footnote">
         {below.length === 0
-          ? `Nenhum dia abaixo da meta de ${target}%.`
-          : `${below.length} ${below.length === 1 ? 'dia' : 'dias'} abaixo da meta de ${target}%: ${below
+          ? `Nenhum dia abaixo da meta de ${format(target, '%')}.`
+          : `${below.length} ${below.length === 1 ? 'dia' : 'dias'} abaixo da meta de ${format(target, '%')}: ${below
               .slice(0, 5)
               .map((d) => `${dayLabel(d.day)} (${format(d.rate, '%')})`)
               .join(', ')}${below.length > 5 ? ` e mais ${below.length - 5}` : ''}.`}{' '}
