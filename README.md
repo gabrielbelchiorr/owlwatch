@@ -1,8 +1,23 @@
 # Owlwatch
 
+[![Owlwatch CI](https://github.com/gabrielbelchiorr/owlwatch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gabrielbelchiorr/owlwatch/actions/workflows/ci.yml)
+
 **Visibilidade para sua operação.** Plataforma de monitoramento HTTP, gestão de incidentes e confiabilidade, com Java 21/Spring Boot e React/TypeScript.
 
-Projeto de portfólio de Gabriel Belchior. A versão operacional amplia a fundação com checagens seguras, histórico, dashboard/SSE, incidentes, runbooks, manutenção, alertas, SLOs, MFA, recuperação de acesso, equipes e demo isolada.
+Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashboard em tempo real (SSE), incidentes com runbooks, janelas de manutenção, alertas por e-mail, SLOs, MFA, recuperação de acesso, equipes e uma demonstração isolada.
+
+![Visão geral do Owlwatch com status dos serviços, latência p50/p95 e série de latência](docs/images/overview.png)
+
+<sub>Capturas com dados de exemplo. Mais telas: [detalhe do serviço](docs/images/service.png).</sub>
+
+## Em poucas palavras
+
+- **Monólito modular** (`identity`, `monitoring`, `incidents`, `notifications`, `reporting`, `audit`) com Spring Boot 4, PostgreSQL 17 e Flyway; React 19 + TypeScript 7 no front.
+- **Motor de checagens concorrente** com claims `FOR UPDATE SKIP LOCKED`, leases com token e descarte de resultados antigos: duas instâncias nunca gravam a mesma execução.
+- **Defesa contra SSRF:** allowlist, validação de IP após o DNS, conexão fixada no endereço aprovado, sem redirects e com limites de corpo e tempo.
+- **Ciclo de incidente completo:** histerese para abrir e recuperar, estado "Em recuperação", reabertura em caso de oscilação, ACK, responsável, timeline e revisão pós-incidente.
+- **Segurança de identidade:** sessão com CSRF, MFA TOTP com segredo AES-GCM, revogação por versão de sessão, limite de login por IP e por conta, isolamento por organização em todas as consultas.
+- **Testes reais em CI:** JUnit + Testcontainers (PostgreSQL de verdade, sem H2), Vitest, Playwright em desktop e mobile com axe, e um ensaio de queda da API e do banco em Docker — os quatro jobs rodam a cada push.
 
 ## Começar localmente
 
@@ -30,7 +45,7 @@ Crie uma conta fictícia, confirme o e-mail via Mailpit, ative e-mail em Equipe 
 
 Em Equipe e segurança, execute o cenário automático: saudável → degradado → indisponível → recuperado. Veja incidentes, notificações, timeline e histórico. A demo anônima é somente leitura, inclusive no servidor.
 
-Rodada de 09/11, auditoria técnica: o rate limit atrás do proxy era um balde único global e foi corrigido; o login ganhou limite por conta; falhas internas do motor deixaram de abrir incidentes falsos; serviços alternando falha e lentidão passaram a ser detectados; a retenção acompanha a ingestão; convites funcionam para pessoas sem conta; foram adicionados abertura manual e reabertura de incidentes e exclusão de serviço; o SSE agora avisa só quando há mudança. Detalhes, o que foi executado e o que falta rodar estão em [docs/audit-2026-11-09.md](docs/audit-2026-11-09.md) e na [ADR 0007](docs/adr/0007-audit-hardening.md).
+O histórico de revisões técnicas (o que foi encontrado, corrigido e por quê) está em [docs/audit-2026-11-09.md](docs/audit-2026-11-09.md) e nas [ADRs](docs/adr/0007-audit-hardening.md).
 
 ## Recursos implementados
 
@@ -38,10 +53,11 @@ Rodada de 09/11, auditoria técnica: o rate limit atrás do proxy era um balde �
 - Scheduler com 8 tarefas concorrentes, claims PostgreSQL, leases, descarte de resultados antigos e histórico único por execução. Falhas do próprio motor (capacidade, cancelamento no desligamento) devolvem o lease em vez de virar falha do serviço; o desligamento espera as checagens em andamento.
 - Allowlist exata (ou modo opt-in de internet pública), validação de IPs/DNS, conexão fixada aos endereços aprovados, TLS padrão, sem redirects, limite de corpo e tempo. Exceção de simulador fixa e somente em profile demo não-prod.
 - Dashboard com filtros consistentes, séries de latência média/p95, p50/p95 globais, cobertura estimada, lacunas e dados desatualizados. SSE com reconexão e fallback periódico.
-- Incidente único por serviço; três checagens não saudáveis seguidas (falha ou lentidão, em qualquer combinação) abrem um incidente, e três falhas o tornam crítico. Inclui escalonamento, reconhecimento, responsável, comentários, recuperação após dois sucessos, reabertura se o serviço voltar a falhar em até 30 min, abertura manual e revisão pós-incidente.
+- Incidente único por serviço; três checagens não saudáveis seguidas (falha ou lentidão, em qualquer combinação) abrem um incidente, e três falhas o tornam crítico. Inclui escalonamento, reconhecimento, responsável, comentários, estado "Em recuperação" até a confirmação, recuperação após dois sucessos, reabertura se o serviço voltar a falhar em até 30 min, abertura manual e revisão pós-incidente.
 - Janelas de manutenção e silenciamento com motivo, prazo e cancelamento. Manutenção preserva checagens e exclui amostras elegíveis do SLO.
 - Central de notificações, certificado próximo do vencimento, lembretes, preferências, e-mail por outbox, deduplicação, retries e registro de entregas.
 - SLO de checagens em sete dias, orçamento restante e alertas de consumo com múltiplas janelas e amostragem mínima. Não representa uptime contínuo nem uma SLA contratual.
+- Disponibilidade diária de 30 ou 90 dias por serviço, calculada a partir dos agregados horários que sobrevivem à retenção dos dados brutos.
 - Recuperação/verificação por token com hash, expiração e uso único; convites vinculados ao e-mail, que também criam a conta de quem ainda não tem uma; troca de organização validada no servidor; papéis e proteção do último administrador.
 - Login limitado por IP e por conta (10 falhas em 15 min, contando senha e TOTP); IP real do cliente atrás do nginx aceito apenas de proxies internos.
 - MFA TOTP com segredo criptografado AES-GCM e códigos de recuperação de uso único; revogação por versão de sessão, inclusive após reset e mudança de papel.
@@ -53,7 +69,7 @@ Veja [feature-matrix.md](docs/feature-matrix.md) para a situação de implementa
 
 ## Stack e arquitetura
 
-Java 21, Spring Boot 4.1.2, Security, JPA/Hibernate para identidade, JDBC parametrizado para leases/analytics, PostgreSQL 17.11 no Compose/Testcontainers, Flyway e Springdoc 3.2.0. React 19, TypeScript 7, Vite 8, Tailwind 4, TanStack Query 5 e Router 7.
+Java 21, Spring Boot 4.1.2, Security, JPA/Hibernate para identidade, JDBC parametrizado para leases/analytics, PostgreSQL 17.11 no Compose/Testcontainers, Flyway e Springdoc 3.2.1. React 19, TypeScript 7, Vite 8, Tailwind 4, TanStack Query 5 e Router 7.
 
 Monólito modular: `identity`, `monitoring`, `incidents`, `notifications`, `reporting`, `audit`, `shared` e adaptador `demo`. SSE invalida snapshots do tenant; dados de negócio não dependem da memória do stream. As séries são SVG interativo com seleção por teclado e tabela de apoio, sem biblioteca pesada de gráficos.
 
@@ -125,4 +141,4 @@ Swagger é restrito a ADMIN e só habilitado em dev: `/swagger-ui/index.html`. L
 
 ## Publicação
 
-Fontes e infraestrutura local preparados. Repositório GitHub, domínio, hospedagem, custo e acesso público dependem da indicação/aprovação de Gabriel. Nenhum push, deploy ou contratação é executado automaticamente. Os overlays de demonstração não são configuração de produção.
+O código é público neste repositório e o CI valida cada push. Não há instância hospedada: o ambiente completo sobe localmente com Docker Compose, como descrito acima. Os overlays de demonstração e observabilidade são configuração de laboratório, não de produção; os requisitos antes de uma publicação real (HTTPS, SMTP, egress filtrado, usuário de migração separado) estão em [docs/operations.md](docs/operations.md) e no [roadmap](docs/roadmap.md).

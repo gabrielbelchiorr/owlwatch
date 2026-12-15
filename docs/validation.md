@@ -1,6 +1,6 @@
 # Evidências do incremento operacional
 
-Data: **02/11/2026**. Código executado localmente com contas e alvos de laboratório. Nenhum push, deploy, recurso pago ou acesso à GOATSKINS foi realizado.
+Data: **02/11/2026**. Código executado localmente com contas e alvos de laboratório. Nenhum deploy, recurso pago ou alvo de terceiros foi usado.
 
 ## Suítes executadas
 

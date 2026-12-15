@@ -57,7 +57,7 @@ Para uma avaliação maior, executar em hardware registrado: 100 serviços simul
 
 ## Formatação e manutenção
 
-Web: `npm run format` e `npm run format:check` (Prettier 3.9.7). O CI verifica a formatação. Java usa indentação AOSP, quatro espaços, com google-java-format 2.0.0 e cleanups semânticos desativados. Com o all-deps.jar da [release oficial](https://github.com/google/google-java-format/releases/tag/v2.0.0):
+Web: `npm run format` e `npm run format:check` (Prettier 3.10.2). O CI verifica a formatação. Java usa indentação AOSP, quatro espaços, com google-java-format 2.0.0 e cleanups semânticos desativados. Com o all-deps.jar da [release oficial](https://github.com/google/google-java-format/releases/tag/v2.0.0):
 
 ```bash
 python3 scripts/format-java.py --jar /caminho/google-java-format-2.0.0-all-deps.jar --check

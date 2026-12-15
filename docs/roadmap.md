@@ -15,8 +15,8 @@ A matriz por recurso está em [feature-matrix.md](feature-matrix.md); resultados
 
 ## Próximas tarefas priorizadas
 
-1. **P0:** extrair o projeto no computador e repetir Compose completo/Testcontainers; corrigir qualquer diferença de imagem, rede ou secrets.
-2. **P0:** escolher o repositório, revisar fontes e enviar somente após confirmação; observar os quatro jobs CI.
+1. **Concluído:** Compose/build das imagens, Testcontainers com PostgreSQL 17.11, E2E e ensaio de queda rodam no GitHub Actions a cada push.
+2. **Concluído:** repositório publicado em github.com/gabrielbelchiorr/owlwatch, com os quatro jobs de CI verdes.
 3. **P0 antes de publicação:** aprovar custo/hosting, configurar HTTPS/SMTP/egress/ingress, separar usuário de migração/runtime e proteger backups/chave MFA.
 4. **P1:** repetir SSRF/TLS/DNS e segurança na infraestrutura escolhida; medir carga sustentada e falha de banco/rede; configurar monitor externo e roteamento de alertas da infraestrutura.
 5. **P1:** executar auditoria de acessibilidade e ampliar testes dos formulários operacionais conforme mudanças de produto.
