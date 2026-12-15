@@ -317,6 +317,59 @@ class OperationsIT extends DatabaseTestSupport {
                 .isEqualTo(1);
     }
 
+    @Autowired dev.owlwatch.reporting.infrastructure.EventStream stream;
+
+    private static String waitFor(
+            org.springframework.test.web.servlet.MvcResult result, String text)
+            throws Exception {
+        long deadline = System.currentTimeMillis() + 8000;
+        String body = result.getResponse().getContentAsString();
+        while (!body.contains(text) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(100);
+            body = result.getResponse().getContentAsString();
+        }
+        return body;
+    }
+
+    @Test
+    void eventStreamNotifiesOnlyTheOrganizationThatChanged() throws Exception {
+        UUID otherOrg = UUID.randomUUID(), otherId = UUID.randomUUID();
+        db.update("insert into organizations(id,name) values (?,?)", otherOrg, "Other Org");
+        db.update(
+                "insert into app_users(id,display_name,email,password_hash,email_verified) values (?,?,?,?,true)",
+                otherId,
+                "Other",
+                otherId + "@example.test",
+                "dummy");
+        db.update(
+                "insert into memberships(id,organization_id,user_id,role) values (?,?,?,'ADMIN')",
+                UUID.randomUUID(),
+                otherOrg,
+                otherId);
+        var other =
+                new SessionUser(
+                        otherId,
+                        otherOrg,
+                        "Other",
+                        otherId + "@example.test",
+                        Role.ADMIN,
+                        "dummy",
+                        true);
+        var mine =
+                mvc.perform(get("/api/v1/events").with(user(user)))
+                        .andExpect(request().asyncStarted())
+                        .andReturn();
+        var theirs =
+                mvc.perform(get("/api/v1/events").with(user(other)))
+                        .andExpect(request().asyncStarted())
+                        .andReturn();
+        assertThat(waitFor(mine, "connected")).contains("ready");
+        stream.onChange(new dev.owlwatch.shared.OperationsChanged(user.organizationId()));
+        stream.dispatch();
+        assertThat(waitFor(mine, "refresh")).contains("refresh");
+        assertThat(theirs.getResponse().getContentAsString()).doesNotContain("refresh");
+    }
+
     @Test
     void repeatedWindowCancellationIsAuditedOnce() {
         var w =
