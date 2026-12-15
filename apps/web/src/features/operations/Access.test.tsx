@@ -6,7 +6,7 @@ import { AccessAction } from './PublicPages';
 import { ServiceDetail } from './Services';
 import { duration } from './common';
 import { clearCsrf } from '../../lib/api';
-import { report } from '../../test/operations-fixtures';
+import { report, emptyAvailability } from '../../test/operations-fixtures';
 
 let calls: { path: string; method: string; body: Record<string, unknown> }[];
 let accountExists: boolean;
@@ -49,7 +49,8 @@ beforeEach(() => {
             accountExists,
           };
         if (method === 'DELETE') return new Response(null, { status: 204 });
-      } else if (path.startsWith('/api/v1/reporting/services/')) data = report;
+      } else if (path.endsWith('/availability')) data = emptyAvailability;
+      else if (path.startsWith('/api/v1/reporting/services/')) data = report;
       else if (path.includes('/checks')) data = [];
       return new Response(JSON.stringify(data), {
         status: 200,

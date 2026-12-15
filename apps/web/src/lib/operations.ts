@@ -140,6 +140,14 @@ export type ServiceReport = {
   windows: MaintenanceWindow[];
   certificateExpiresAt: { certificateExpiresAt: string }[];
 };
+export type Availability = {
+  days: number;
+  from: string;
+  total: number;
+  healthy: number;
+  successRate: number | null;
+  daily: { day: string; total: number; healthy: number; failures: number }[];
+};
 export function mutate<T = void>(path: string, body?: unknown, method = 'POST') {
   return request<T>(path, {
     method,
@@ -155,6 +163,8 @@ export const ops = {
   services: () => request<Service[]>('/api/v1/services'),
   service: (id: string, hours: number) =>
     request<ServiceReport>(`/api/v1/reporting/services/${id}?hours=${hours}`),
+  availability: (id: string, days: number) =>
+    request<Availability>(`/api/v1/reporting/services/${id}/availability?days=${days}`),
   checks: (id: string, hours: number, page = 0) =>
     request<Check[]>(`/api/v1/services/${id}/checks?hours=${hours}&page=${page}`),
   save: (data: Omit<Service, 'id' | 'status' | 'lastCheckAt'>, id?: string) =>

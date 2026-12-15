@@ -32,6 +32,14 @@ public class ReportingController {
         return reporting.service(u.organizationId(), id, hours);
     }
 
+    @GetMapping("/services/{id}/availability")
+    public Object availability(
+            @AuthenticationPrincipal SessionUser u,
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "30") int days) {
+        return reporting.availability(u.organizationId(), id, days);
+    }
+
     @GetMapping("/services/{id}/hourly")
     public Object hourly(@AuthenticationPrincipal SessionUser u, @PathVariable UUID id) {
         return reporting.hourly(u.organizationId(), id);
