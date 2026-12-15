@@ -1,17 +1,50 @@
+# Atualizações agrupadas (um PR por ecossistema por semana) e sem saltos de versão major:
+# Java 21, Spring Boot 4.1, Maven 3.9 e Node 24 só mudam de forma deliberada, não por PR automático.
 version: 2
 updates:
   - package-ecosystem: maven
     directory: /apps/api
     schedule: { interval: weekly }
+    groups:
+      maven:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springframework.boot:*"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "org.apache.maven:apache-maven"
+        update-types: ["version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /apps/web
     schedule: { interval: weekly }
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
+    groups:
+      actions:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /apps/api
     schedule: { interval: weekly }
+    groups:
+      docker-api:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: docker
     directory: /apps/web
     schedule: { interval: weekly }
+    groups:
+      docker-web:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
