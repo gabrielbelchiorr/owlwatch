@@ -36,6 +36,7 @@ export const eventNames: Record<string, string> = {
 export const statusNames: Record<string, string> = {
   UP: 'Saudável',
   DOWN: 'Indisponível',
+  RECOVERING: 'Em recuperação',
   DEGRADED: 'Degradado',
   UNKNOWN: 'Sem dados recentes',
   PAUSED: 'Pausado',

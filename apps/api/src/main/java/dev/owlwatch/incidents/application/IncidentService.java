@@ -294,7 +294,7 @@ public class IncidentService {
                 if ("RESOLVED".equals(incident.get("status"))
                         || text.isBlank()
                         || !Boolean.TRUE.equals(state.get("recent"))
-                        || !"UP".equals(state.get("status"))
+                        || !Set.of("UP", "RECOVERING").contains(state.get("status"))
                         || ((Number) state.get("successes")).intValue() < 1
                         || !Boolean.TRUE.equals(state.get("enabled")))
                     throw new IllegalArgumentException(
@@ -303,6 +303,9 @@ public class IncidentService {
                         "update incidents set status='RESOLVED',resolved_at=now(),resolution_note=? where id=?",
                         text,
                         id);
+                db.update(
+                        "update monitored_services set status='UP' where id=? and status='RECOVERING'",
+                        service);
                 notifications.publish(
                         user.organizationId(),
                         service,

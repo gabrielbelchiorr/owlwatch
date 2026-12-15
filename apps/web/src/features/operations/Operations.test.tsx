@@ -6,7 +6,7 @@ import { Services, ServiceDetail } from './Services';
 import { IncidentDetail } from './Incidents';
 import { Settings } from './Settings';
 import { DemoGuide, demoEvidence } from './DemoGuide';
-import { Chart } from './common';
+import { Chart, Status } from './common';
 import { clearCsrf } from '../../lib/api';
 import { service, report, incident } from '../../test/operations-fixtures';
 import type { Point } from '../../lib/operations';
@@ -268,4 +268,11 @@ it('supports chart navigation by keyboard controls, a table, gaps and smaller da
   view.rerender(<Chart points={[points[0]]} />);
   expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled();
+});
+
+it('shows a recovering service distinctly from a confirmed healthy one', () => {
+  render(<Status value="RECOVERING" />);
+  const badge = screen.getByText('Em recuperação');
+  expect(badge).toHaveClass('status-recovering');
+  expect(screen.queryByText('Saudável')).toBeNull();
 });

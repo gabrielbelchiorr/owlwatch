@@ -111,12 +111,21 @@ select:focus {
   border-color: #6b5737;
   background: #302719;
 }
+.status-recovering {
+  color: #a8d4f5;
+  border-color: #3b5a75;
+  background: #172736;
+}
 .op-status-cards,
 .op-metrics {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 12px;
   margin-block: 18px;
+}
+/* Seis status + incidentes ativos. */
+.op-status-cards {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
 }
 .op-metric {
   display: flex;
