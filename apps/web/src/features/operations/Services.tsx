@@ -7,9 +7,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ops, mutate, type Service } from '../../lib/operations';
 import {
   Button,
+  Change,
   Chart,
   date,
   Empty,
+  errorNames,
   ErrorNotice,
   Feedback,
   format,
@@ -354,7 +356,10 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
       </p>
       <MetricCards metrics={data.data.metrics} />
       <Panel title="Latência e observações">
-        <Chart points={data.data.series} />
+        <Chart
+          points={data.data.series}
+          deploys={data.data.annotations.filter((a) => a.kind === 'DEPLOY')}
+        />
       </Panel>
       <div className="op-columns">
         <Panel title="Meta de confiabilidade">
@@ -421,7 +426,7 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
                       </td>
                       <td>{c.httpStatus ?? '—'}</td>
                       <td>{format(c.latencyMs, ' ms')}</td>
-                      <td>{c.errorCode ?? '—'}</td>
+                      <td>{c.errorCode ? (errorNames[c.errorCode] ?? c.errorCode) : '—'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -507,13 +512,18 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
         )}
       </Panel>
       <Panel title="Deploys e alterações">
+        {!!data.data.deployments?.total && (
+          <p className="op-footnote">
+            Últimos {data.data.deployments.days} dias: {data.data.deployments.total} deploys,{' '}
+            {data.data.deployments.followedByIncident} seguidos de incidente automático em até 60
+            minutos ({format(data.data.deployments.rate, '%')}). A proximidade é uma pista, não
+            prova de causa.
+          </p>
+        )}
         {data.data.annotations.map((a) => (
-          <article className="op-event" key={a.id}>
-            <strong>{a.kind}</strong>
-            <p>{a.message}</p>
-            <small>{date(a.occurredAt)}</small>
-          </article>
+          <Change key={a.id} change={a} />
         ))}
+        {!data.data.annotations.length && <Empty>Nenhum deploy ou alteração registrado.</Empty>}
         {canEdit && (
           <form
             className="op-form"
@@ -526,9 +536,9 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
             <label>
               Tipo
               <select name="kind">
-                <option>DEPLOY</option>
-                <option>CHANGE</option>
-                <option>NOTE</option>
+                <option value="DEPLOY">Deploy</option>
+                <option value="CHANGE">Alteração</option>
+                <option value="NOTE">Observação</option>
               </select>
             </label>
             <label>

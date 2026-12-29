@@ -6,7 +6,7 @@ Não substituir PostgreSQL por H2: constraints, locks, timestamps e percentis pr
 | --- | --- | --- |
 | Unitários Java | Política de conta, BCrypt, cadastro, limitador concorrente, matriz IPv4/IPv6/DNS, vetores RFC TOTP | Não equivalem a pentest |
 | Transporte HTTP | Servidor local: timeout total, body cap, resposta/conteúdo, redirects recusados, demo negada em prod | TLS e firewall da hospedagem ainda precisam de ensaio |
-| Integração PostgreSQL | Flyway V1–V3, sessão/CSRF/papéis/tenant, corrida no cadastro/claim/finalização, incidentes/histerese, manutenção, dedup, p95/filtros, retenção | Execução local usa PostgreSQL 16.15; caminho 17.11/Testcontainers preparado |
+| Integração PostgreSQL | Flyway V1–V5, sessão/CSRF/papéis/tenant, corrida no cadastro/claim/finalização, incidentes/histerese, manutenção, dedup, p95/filtros, retenção | CI usa PostgreSQL 17.11 via Testcontainers |
 | Ciclo de identidade | Reset de uso único/revogação, verificação vinculada, convite e último ADMIN, MFA/replay/recuperação, credencial de telemetria, retry/scrub de outbox | Não cobre todas as condições temporais/rede |
 | Web | Vitest/Testing Library: formulários, cliente HTTP/CSRF/erro, regressão de logout | Cobertura de componentes operacionais deve crescer conforme alterações |
 | E2E desktop/mobile | Cadastro/login/auditoria/logout; monitor → falha → incidente → ACK → recuperação/timeline; SSE, e-mail Mailpit, MFA e visitante read-only | Parte da configuração usa API; não testa todos os formulários por UI |
@@ -39,9 +39,9 @@ OP_TEST_DEMO=true npm run test:e2e
 
 O E2E completo exige API em 8080 com profiles dev,demo, banco dedicado vazio `owlwatch_e2e`, simulador em 9090, Mailpit SMTP 1025/API 8025 e chave MFA fictícia. O workflow CI contém os valores de laboratório e a sequência. Playwright inicia Vite na porta 5173. `OP_BROWSER_EXECUTABLE` aceita caminho de Chrome Headless Shell local. Sem `OP_TEST_DEMO=true`, os quatro testes operacionais são explicitamente ignorados; os dois de identidade continuam.
 
-## CI preparado
+## CI
 
-Jobs API/Testcontainers + SBOM CycloneDX, build/test/audit npm, E2E com PostgreSQL/Mailpit/simulador e validação/build de containers. Actions fixadas por SHA, atualização por Dependabot. Sem deploy, credencial real ou execução remota alegada. Os XMLs JUnit e o relatório Playwright são artifacts. SBOM é inventário, não scanner de vulnerabilidades Java.
+Jobs API/Testcontainers + SBOM CycloneDX, build/test/audit npm, E2E com PostgreSQL/Mailpit/simulador e validação/build de containers. Actions fixadas por SHA, atualização por Dependabot. Roda a cada pull request e a cada push na main. Sem deploy nem credencial real. Os XMLs JUnit e o relatório Playwright são artifacts. SBOM é inventário, não scanner de vulnerabilidades Java.
 
 ## Carga curta reproduzível
 
@@ -70,7 +70,7 @@ Simulador: `python3 -m unittest discover -s demo -p 'test_*.py' -v`. Os três te
 
 ## Rodada de relatórios e acessibilidade
 
-Resultado atual em [validation-2026-11-04.md](validation-2026-11-04.md). Além dos cenários anteriores, Playwright cobre os formulários operacionais com API real, axe em seis rotas e editor, impressão e guia de entrevista. `globalSetup` cria uma conta fictícia compartilhada pelos testes de formulários; MFA é desabilitado com código de recuperação no fim de cada fluxo. Não apontar a suíte para produção.
+Resultado atual em [validation-2026-11-04.md](validation-2026-11-04.md). Além dos cenários anteriores, Playwright cobre os formulários operacionais com API real, axe em seis rotas e editor, impressão e demonstração guiada. `globalSetup` cria uma conta fictícia compartilhada pelos testes de formulários; MFA é desabilitado com código de recuperação no fim de cada fluxo. Não apontar a suíte para produção.
 
 O conjunto completo requer uma instância de API de laboratório recém-iniciada: os cadastros também passam pelo limitador real. Para repetir a suíte após falhas de cadastro, reiniciar a API isolada; não desabilitar o controle do produto. Relatórios JSON/HTML ficam em test-results/playwright-report. Novos testes de componentes usam respostas simuladas e não são apresentados como E2E.
 
@@ -90,3 +90,14 @@ Para ensaiar interrupções com Docker, usar `scripts/operational_faults.py --al
 | `features/operations/Access.test.tsx` | Componente | Duração legível, convite com e sem conta, verificação pelo link e confirmação de exclusão |
 
 Todos seguem o padrão existente: PostgreSQL real via Testcontainers, sem mocks de banco nos testes de integração.
+
+## Canais, deploys e correções de 29/12
+
+| Classe | Tipo | O que valida |
+| --- | --- | --- |
+| `notifications/infrastructure/ChannelSenderTest` | Unit com servidor local | Respostas do provedor, `Retry-After`, sem redirect, menções neutralizadas e formato das URLs |
+| `operations/ChannelsAndChangesIT` | Integração | Alerta com causa, deploy e link; severidade; retries; segredo cifrado e isolamento; ingestão (token, tenant, duplicata, revogação, limite); mudanças antes do incidente; resolução de pausado/manual; lembretes; alerta de SLO |
+| `monitoring/SafeHttpProbeTest` (ampliado) | Unit | Página maior que 32 KB é saudável; corpo sem fim não prende a checagem |
+| `e2e/forms.spec.ts` (ampliado) | E2E | Token gerado na tela, deploy enviado sem sessão e exibido no incidente |
+
+Nenhum teste envia mensagens a provedores reais: `owlwatch.channels-enabled` é `false` na base de testes. A aceitação do formato pelo Discord e pelo Slack só se comprova com um webhook real, pelo botão de teste.

@@ -107,7 +107,6 @@ export function AuthPage({
           <span>
             <ShieldCheck size={16} /> Acesso seguro ao seu workspace
           </span>
-          <span>01 / FOUNDATION</span>
         </div>
       </section>
 

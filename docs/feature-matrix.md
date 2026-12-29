@@ -9,8 +9,10 @@ Os recursos abaixo foram implementados no código. O estado de execução no amb
 | Concorrência | Claim SKIP LOCKED, lease com token, limite 8, execução única e descarte após edição/pausa | Uma instância de sessão no MVP; lease não cancela instantaneamente um socket antigo |
 | Dashboard | Filtros, p50/p95, séries com gaps, tabela acessível, cobertura estimada, stale/overdue | Cobertura é estimativa; alterações de intervalo/pausas afetam o denominador |
 | Tempo real | SSE por usuário/organização, limite de conexões, heartbeat/snapshot e fallback periódico | Reconcilia por consultas; não mantém um broker de eventos históricos |
-| Incidentes | Abertura, escalonamento, ACK, responsável, comentários, resolução e postmortem | Responsáveis precisam ser ADMIN/OPERATOR do mesmo tenant; manual exige recuperação recente |
+| Incidentes | Abertura, escalonamento, ACK, responsável, comentários, resolução e postmortem | Responsáveis precisam ser ADMIN/OPERATOR do mesmo tenant; resolver um automático exige recuperação recente ou serviço pausado |
 | Alertas | Deduplicação, lembrete horário, recuperação, certificado, preferências e central | Alertas de SLO só disparam com amostragem/cobertura mínima |
+| Discord e Slack | Canais por organização, URL cifrada, severidade mínima, teste, retries e `Retry-After` | Entrega pelo menos uma vez; sem webhook genérico nem escala de plantão |
+| Deploys do CI | Token revogável, deduplicação, marcação no gráfico, lista no incidente e taxa de 30 dias | Relação temporal de 60 min; é pista, não causa comprovada |
 | E-mail | Outbox persistente, claim, backoff, cinco tentativas, registro e limpeza de conteúdo enviado | Entrega pelo menos uma vez; crash após SMTP pode duplicar, não há promessa exactly-once |
 | Manutenção | Janelas de até 7 dias, motivo, cancelamento e exclusão do SLO | Uma manutenção não apaga amostras nem histórico de incidentes |
 | SLO | Meta de 7 dias sobre checagens, orçamento e burn rate 1h/5m + 6h/30m | Não mede experiência de todos os usuários, múltiplas regiões ou uptime contínuo |
@@ -32,7 +34,7 @@ Fora do escopo desta versão: redes internas arbitrárias, monitoramento autenti
 | --- | --- | --- |
 | CSV | Snapshot no servidor, tenant, período/estado, UTF-8 e proteção de fórmulas | Integração PostgreSQL e download E2E; até 10 mil linhas com aviso |
 | Relatório | Revisão estruturada, duração, resolução, timeline, TXT e impressão/PDF | Fluxos E2E e preview visual; revisar conteúdo interno antes de compartilhar |
-| Guia de entrevista | Etapas por dados reais; controle ADMIN do alvo fixo | Cenário completo em desktop/mobile; não ignora manutenção nem inventa eventos |
+| Demonstração guiada | Etapas por dados reais; controle ADMIN do alvo fixo | Cenário completo em desktop/mobile; não ignora manutenção nem inventa eventos |
 | Acessibilidade | Foco de SPA/formulário, menu mobile, regiões/tabelas e gráfico | Axe e teclado passaram nos estados testados; leitor de tela/iOS reais pendentes |
 | Recuperação operacional | API abruptamente encerrada, lease, outbox e banco interrompido | Roteiro passou nativamente no PostgreSQL 17.11; Docker/CI preparados |
 

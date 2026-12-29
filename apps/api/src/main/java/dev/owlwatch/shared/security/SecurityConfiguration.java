@@ -12,6 +12,7 @@ import org.springframework.security.authentication.dao.DaoAuthenticationProvider
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.*;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -68,7 +69,11 @@ public class SecurityConfiguration {
         provider.setPasswordEncoder(encoder);
         http.authenticationManager(new ProviderManager(provider));
         http.authorizeHttpRequests(auth ->
-                auth.requestMatchers(
+                // Fim do SSE: o container redespacha uma requisição que já foi autorizada. Sem isto,
+                // cada logout com o stream aberto registrava um erro de acesso negado.
+                auth.dispatcherTypeMatchers(DispatcherType.ASYNC)
+                        .permitAll()
+                        .requestMatchers(
                                 "/api/v1/auth/csrf",
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
@@ -78,7 +83,8 @@ public class SecurityConfiguration {
                                 "/api/v1/access/invite",
                                 "/api/v1/access/invite/preview",
                                 "/api/v1/public/**",
-                                "/api/v1/demo/access")
+                                "/api/v1/demo/access",
+                                "/api/v1/ingest/deployments")
                         .permitAll()
                         .requestMatchers(
                                 "/actuator/health",
@@ -95,7 +101,10 @@ public class SecurityConfiguration {
                         .anyRequest()
                         .authenticated());
         // Sem CORS: o browser usa a mesma origem via Vite/Nginx. Nenhum wildcard de origem.
-        http.csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()));
+        // Ingestão usa token Bearer próprio e ignora a sessão, então não há CSRF a proteger.
+        http.csrf(csrf ->
+                csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository())
+                        .ignoringRequestMatchers("/api/v1/ingest/**"));
         http.requestCache(cache -> cache.disable());
         http.formLogin(form ->
                 form.loginProcessingUrl("/api/v1/auth/login")

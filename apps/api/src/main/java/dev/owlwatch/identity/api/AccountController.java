@@ -1,5 +1,6 @@
 package dev.owlwatch.identity.api;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.identity.application.*;
 import dev.owlwatch.identity.domain.Role;
 import dev.owlwatch.identity.infrastructure.SessionUser;
@@ -70,7 +71,7 @@ public class AccountController {
                         "select m.role,u.session_version from memberships m join app_users u on u.id=m.user_id where m.organization_id=? and m.user_id=? and u.enabled",
                         org,
                         u.id());
-        if (members.isEmpty()) throw new IllegalArgumentException("Organização não autorizada.");
+        if (members.isEmpty()) throw new RuleViolation("Organização não autorizada.");
         var member = members.getFirst();
         var principal =
                 new SessionUser(

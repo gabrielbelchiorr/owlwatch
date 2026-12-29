@@ -1,6 +1,7 @@
 package dev.owlwatch.shared.web;
 
 import dev.owlwatch.identity.application.AccountConflictException;
+import dev.owlwatch.shared.RuleViolation;
 import org.slf4j.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
@@ -19,6 +20,12 @@ public class ApiExceptionHandler {
     @ExceptionHandler({AccountConflictException.class, DataIntegrityViolationException.class})
     ProblemDetail conflict(Exception exception) {
         return problem(HttpStatus.CONFLICT, "Não foi possível cadastrar estes dados.");
+    }
+
+    /** Mensagens escritas para o usuário: explicam qual regra impediu a ação. */
+    @ExceptionHandler(RuleViolation.class)
+    ProblemDetail rule(RuleViolation exception) {
+        return problem(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
     @ExceptionHandler({
@@ -44,7 +51,17 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     ProblemDetail status(ResponseStatusException exception) {
-        return ProblemDetail.forStatus(exception.getStatusCode());
+        String detail =
+                switch (exception.getStatusCode().value()) {
+                    case 401 -> "Credencial ausente ou inválida.";
+                    case 403 -> "Esta ação não está disponível.";
+                    case 404 -> "Item não encontrado ou sem acesso.";
+                    case 429 -> "Muitas solicitações. Aguarde um pouco e tente novamente.";
+                    default -> "Não foi possível concluir a solicitação.";
+                };
+        var problem = ProblemDetail.forStatusAndDetail(exception.getStatusCode(), detail);
+        problem.setProperty("correlationId", MDC.get("correlationId"));
+        return problem;
     }
 
     @ExceptionHandler(Exception.class)

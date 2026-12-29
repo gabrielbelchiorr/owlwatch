@@ -1,6 +1,8 @@
 package dev.owlwatch.notifications.application;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.shared.persistence.Rows;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,14 +11,33 @@ import java.util.*;
 @Service
 public class NotificationService {
     private final JdbcTemplate db;
+    private final AlertChannels channels;
+    private final String base;
 
-    public NotificationService(JdbcTemplate db) {
+    public NotificationService(
+            JdbcTemplate db,
+            AlertChannels channels,
+            @Value("${owlwatch.public-base-url}") String base) {
         this.db = db;
+        this.channels = channels;
+        this.base = base;
     }
 
     @Transactional
     public void publish(
             UUID org, UUID service, String key, String severity, String title, String message) {
+        publish(org, service, key, severity, title, message, "/services/" + service);
+    }
+
+    @Transactional
+    public void publish(
+            UUID org,
+            UUID service,
+            String key,
+            String severity,
+            String title,
+            String message,
+            String link) {
         boolean muted =
                 Boolean.TRUE.equals(
                         db.queryForObject(
@@ -25,6 +46,8 @@ public class NotificationService {
                                 org,
                                 service));
         if (muted) return;
+        String subject = title.length() <= 200 ? title : title.substring(0, 199) + "…";
+        channels.enqueue(org, key, severity, subject, message, link);
         var recipients =
                 db.queryForList(
                         "select u.id,u.email,u.email_verified,coalesce(p.email_enabled,false) as email_enabled,coalesce(p.minimum_severity,'WARNING') as minimum_severity from memberships m join app_users u on u.id=m.user_id left join notification_preferences p on p.user_id=u.id and p.organization_id=m.organization_id where m.organization_id=? and u.enabled",
@@ -36,14 +59,15 @@ public class NotificationService {
             UUID user = (UUID) recipient.get("id");
             int added =
                     db.update(
-                            "insert into notifications(id,organization_id,user_id,event_key,severity,title,message) values (?,?,?,?,?,?,?) on conflict(user_id,event_key) do nothing",
+                            "insert into notifications(id,organization_id,user_id,event_key,severity,title,message,link_path) values (?,?,?,?,?,?,?,?) on conflict(user_id,event_key) do nothing",
                             UUID.randomUUID(),
                             org,
                             user,
                             key,
                             severity,
-                            title,
-                            message);
+                            subject,
+                            message,
+                            link);
             if (added > 0
                     && Boolean.TRUE.equals(recipient.get("email_enabled"))
                     && Boolean.TRUE.equals(recipient.get("email_verified")))
@@ -52,8 +76,8 @@ public class NotificationService {
                         user,
                         key + ":" + user,
                         (String) recipient.get("email"),
-                        title,
-                        message);
+                        subject,
+                        message + "\n\nAbrir no Owlwatch: " + base + link);
         }
     }
 
@@ -73,7 +97,7 @@ public class NotificationService {
 
     public Object list(UUID org, UUID user) {
         return db.query(
-                "select id,severity,title,message,created_at,read_at from notifications where organization_id=? and user_id=? order by created_at desc limit 100",
+                "select id,severity,title,message,link_path,created_at,read_at from notifications where organization_id=? and user_id=? order by created_at desc limit 100",
                 Rows.MAP,
                 org,
                 user);
@@ -85,6 +109,13 @@ public class NotificationService {
                 org,
                 user,
                 id);
+    }
+
+    public void readAll(UUID org, UUID user) {
+        db.update(
+                "update notifications set read_at=now() where organization_id=? and user_id=? and read_at is null",
+                org,
+                user);
     }
 
     public Object preferences(UUID org, UUID user) {
@@ -101,14 +132,14 @@ public class NotificationService {
 
     public void preferences(UUID org, UUID user, boolean email, String severity) {
         if (!Set.of("WARNING", "CRITICAL").contains(severity))
-            throw new IllegalArgumentException("Severidade inválida.");
+            throw new RuleViolation("Severidade inválida.");
         if (email
                 && !Boolean.TRUE.equals(
                         db.queryForObject(
                                 "select email_verified from app_users where id=?",
                                 Boolean.class,
                                 user)))
-            throw new IllegalArgumentException("Confirme seu e-mail antes de ativar envios.");
+            throw new RuleViolation("Confirme seu e-mail antes de ativar envios.");
         db.update(
                 "insert into notification_preferences(organization_id,user_id,email_enabled,minimum_severity) values (?,?,?,?) on conflict(organization_id,user_id) do update set email_enabled=excluded.email_enabled,minimum_severity=excluded.minimum_severity",
                 org,

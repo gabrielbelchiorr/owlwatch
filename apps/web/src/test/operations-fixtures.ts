@@ -65,6 +65,15 @@ export const incident: Incident = {
   assignedTo: null,
   resolutionNote: 'Duas checagens saudáveis',
   postmortem: '',
+  recentChanges: [
+    {
+      id: 'change-1',
+      kind: 'DEPLOY',
+      version: 'v1.4.0',
+      message: 'Novo checkout',
+      occurredAt: '2026-11-04T09:55:00Z',
+    },
+  ],
   events: [
     {
       id: 'event-1',

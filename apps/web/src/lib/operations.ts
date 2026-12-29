@@ -66,6 +66,7 @@ export type Incident = {
   resolutionNote: string;
   postmortem: string;
   runbook?: string;
+  recentChanges?: Annotation[];
   events?: {
     id: string;
     eventType: string;
@@ -79,6 +80,7 @@ export type Notice = {
   severity: string;
   title: string;
   message: string;
+  linkPath?: string;
   createdAt: string;
   readAt: string | null;
 };
@@ -90,7 +92,33 @@ export type MaintenanceWindow = {
   reason: string;
   cancelledAt?: string;
 };
-export type Annotation = { id: string; kind: string; message: string; occurredAt: string };
+export type Annotation = {
+  id: string;
+  kind: string;
+  message: string;
+  version?: string | null;
+  occurredAt: string;
+};
+export type DeploymentHealth = {
+  days: number;
+  total: number;
+  followedByIncident: number;
+  rate: number | null;
+};
+export type AlertChannel = {
+  id: string;
+  kind: string;
+  name: string;
+  minimumSeverity: string;
+  lastStatus: string | null;
+  lastDeliveryAt: string | null;
+};
+export type IntegrationToken = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+};
 export type Member = {
   id: string;
   displayName: string;
@@ -137,6 +165,7 @@ export type ServiceReport = {
   series: Point[];
   slo: Slo;
   annotations: Annotation[];
+  deployments?: DeploymentHealth;
   windows: MaintenanceWindow[];
   certificateExpiresAt: { certificateExpiresAt: string }[];
 };
@@ -177,6 +206,8 @@ export const ops = {
     mutate(`/api/v1/services/${encodeURIComponent(id)}`, undefined, 'DELETE'),
   incident: (id: string) => request<Incident>(`/api/v1/incidents/${id}`),
   notifications: () => request<Notice[]>('/api/v1/notifications'),
+  channels: () => request<AlertChannel[]>('/api/v1/notifications/channels'),
+  tokens: () => request<IntegrationToken[]>('/api/v1/integrations/tokens'),
   team: () => request<Member[]>('/api/v1/account/team'),
   account: () =>
     request<{

@@ -1,7 +1,7 @@
 import { useEffect, useState, useId, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, ErrorNotice, LoadingState } from '../../components/ui';
-import { mutate, type Metrics, type Point } from '../../lib/operations';
+import { mutate, type Annotation, type Metrics, type Point } from '../../lib/operations';
 export { Button, ErrorNotice, LoadingState };
 export const format = (value: number | null | undefined, suffix = '') =>
   value == null
@@ -49,6 +49,38 @@ export const statusNames: Record<string, string> = {
   CRITICAL: 'Crítico',
   RECOVERED: 'Recuperado',
 };
+/** O código técnico continua no CSV; na tela, a explicação. */
+export const errorNames: Record<string, string> = {
+  HTTP_STATUS: 'Código HTTP diferente do esperado',
+  TIMEOUT: 'Sem resposta no tempo limite',
+  CONTENT_MISMATCH: 'Conteúdo esperado não encontrado',
+  BODY_LIMIT: 'Conteúdo não encontrado nos primeiros 32 KB',
+  TLS_ERROR: 'Falha na conexão segura (TLS)',
+  DESTINATION_BLOCKED: 'Destino não permitido',
+  CONNECTION_ERROR: 'Não foi possível conectar',
+};
+export const deliveryNames: Record<string, string> = {
+  PENDING: 'Na fila',
+  SENT: 'Entregue',
+  FAILED: 'Falhou',
+};
+export const changeNames: Record<string, string> = {
+  DEPLOY: 'Deploy',
+  CHANGE: 'Alteração',
+  NOTE: 'Observação',
+};
+export function Change({ change }: { change: Annotation }) {
+  return (
+    <article className="op-event">
+      <strong>
+        {changeNames[change.kind] ?? change.kind}
+        {change.version ? ` · ${change.version}` : ''}
+      </strong>
+      <p>{change.message}</p>
+      <small>{date(change.occurredAt)}</small>
+    </article>
+  );
+}
 export function Status({ value }: { value: string }) {
   return (
     <span className={`op-status status-${value.toLowerCase()}`}>
@@ -159,7 +191,7 @@ export function MetricCards({ metrics }: { metrics: Metrics }) {
     </div>
   );
 }
-export function Chart({ points }: { points: Point[] }) {
+export function Chart({ points, deploys = [] }: { points: Point[]; deploys?: Annotation[] }) {
   const [index, setIndex] = useState(0);
   const [showP95, setShowP95] = useState(true);
   useEffect(() => setIndex((i) => Math.min(i, Math.max(0, points.length - 1))), [points.length]);
@@ -168,9 +200,14 @@ export function Chart({ points }: { points: Point[] }) {
     start = Date.parse(points[0].bucket),
     end = Date.parse(points[points.length - 1].bucket);
   const max = Math.max(1, ...points.flatMap((p) => [p.meanLatencyMs ?? 0, p.p95 ?? 0]));
-  const x = (p: Point) =>
-      40 + ((Date.parse(p.bucket) - start) / Math.max(60000, end - start)) * 720,
+  const at = (time: number) => 40 + ((time - start) / Math.max(60000, end - start)) * 720,
+    x = (p: Point) => at(Date.parse(p.bucket)),
     y = (n: number) => 175 - (n / max) * 145;
+  // O último balde cobre o minuto inteiro; um deploy dentro dele ainda pertence ao gráfico.
+  const marks = deploys.filter((d) => {
+    const time = Date.parse(d.occurredAt);
+    return time >= start && time < end + 60000;
+  });
   function line(field: 'meanLatencyMs' | 'p95') {
     let previous = 0;
     return points
@@ -198,7 +235,7 @@ export function Chart({ points }: { points: Point[] }) {
       <svg
         viewBox="0 0 800 205"
         role="img"
-        aria-label="Gráfico de latência média e p95; interrupções na linha representam lacunas de coleta."
+        aria-label="Gráfico de latência média e p95; interrupções na linha representam lacunas de coleta. Triângulos na base marcam deploys."
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           const target = ((e.clientX - box.x) / box.width) * 800;
@@ -227,6 +264,19 @@ export function Chart({ points }: { points: Point[] }) {
             strokeDasharray="5 3"
           />
         )}
+        {marks.map((d) => {
+          const position = Math.min(760, at(Date.parse(d.occurredAt)));
+          return (
+            <g key={d.id} className="op-deploy-mark">
+              <title>{`Deploy ${d.version ?? d.message} · ${date(d.occurredAt)}`}</title>
+              <line x1={position} x2={position} y1="25" y2="180" stroke="#8fb8f0" />
+              <path
+                d={`M${position - 5},192 L${position + 5},192 L${position},182 Z`}
+                fill="#8fb8f0"
+              />
+            </g>
+          );
+        })}
         <line
           x1={x(selected)}
           x2={x(selected)}
@@ -236,6 +286,16 @@ export function Chart({ points }: { points: Point[] }) {
           strokeDasharray="3 4"
         />
       </svg>
+      {marks.length > 0 && (
+        <p className="field-hint">
+          ▲ {marks.length} {marks.length === 1 ? 'deploy' : 'deploys'} no período:{' '}
+          {marks
+            .slice(0, 5)
+            .map((d) => d.version ?? date(d.occurredAt))
+            .join(', ')}
+          {marks.length > 5 ? '…' : ''}
+        </p>
+      )}
       <div className="op-chart-selection">
         <Button
           variant="ghost"
