@@ -1,5 +1,6 @@
 package dev.owlwatch.reporting.api;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.audit.application.AuditService;
 import dev.owlwatch.identity.infrastructure.SessionUser;
 import dev.owlwatch.monitoring.application.ServiceCatalog;
@@ -41,7 +42,8 @@ public class PublicStatusController {
                 || input.title() == null
                 || input.title().isBlank()
                 || input.title().length() > 100)
-            throw new IllegalArgumentException("Configuração inválida.");
+            throw new RuleViolation(
+                    "Use um identificador de 3 a 60 letras minúsculas, números ou hífens e um título de até 100 caracteres.");
         db.update(
                 "insert into public_pages(organization_id,slug,title,enabled) values (?,?,?,?) on conflict(organization_id) do update set slug=excluded.slug,title=excluded.title,enabled=excluded.enabled",
                 u.organizationId(),

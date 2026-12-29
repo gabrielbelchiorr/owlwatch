@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ops } from '../../lib/operations';
 import {
   Button,
+  Change,
   date,
   Empty,
   ErrorNotice,
@@ -197,6 +198,17 @@ export function IncidentDetail({ canEdit }: { canEdit: boolean }) {
           </p>
         </Panel>
       </div>
+      {!!incident.recentChanges?.length && (
+        <Panel title="Mudanças antes do incidente">
+          <p className="op-footnote">
+            Registradas na hora anterior à abertura. A proximidade é uma pista para investigar, não
+            prova de causa.
+          </p>
+          {incident.recentChanges.map((c) => (
+            <Change key={c.id} change={c} />
+          ))}
+        </Panel>
+      )}
       {canEdit && (
         <Panel title="Registrar ação">
           <form
@@ -216,7 +228,7 @@ export function IncidentDetail({ canEdit }: { canEdit: boolean }) {
               <select name="action">
                 <option value="COMMENT">Comentar investigação</option>
                 <option value="ASSIGN">Atribuir responsável</option>
-                <option value="RESOLVE">Resolver após confirmar recuperação</option>
+                <option value="RESOLVE">Resolver incidente</option>
               </select>
             </label>
             <label>
@@ -241,8 +253,10 @@ export function IncidentDetail({ canEdit }: { canEdit: boolean }) {
               />
             </label>
             <p className="field-hint">
-              A resolução manual exige uma checagem saudável recente. Reconhecer não altera o estado
-              do serviço.
+              {incident.source === 'MANUAL'
+                ? 'Este incidente foi aberto por uma pessoa: descreva a resolução para encerrá-lo.'
+                : 'Para resolver, o serviço precisa de uma checagem saudável recente ou estar pausado.'}{' '}
+              Reconhecer não altera o estado do serviço.
             </p>
             <Button pending={action.isPending}>Registrar ação</Button>
           </form>
@@ -270,12 +284,20 @@ export function IncidentDetail({ canEdit }: { canEdit: boolean }) {
 }
 export function Notifications({ readOnly = false }: { readOnly?: boolean }) {
   const data = useQuery({ queryKey: ['ops', 'notifications'], queryFn: ops.notifications });
+  const all = useAction('/api/v1/notifications/read-all');
   return (
     <>
       <Heading
         title="Notificações"
         description="Aberturas, escalonamentos, certificados e recuperação dos seus serviços."
-      />
+      >
+        {!readOnly && data.data?.some((n) => !n.readAt) && (
+          <Button variant="secondary" pending={all.isPending} onClick={() => all.mutate(undefined)}>
+            Marcar todas como lidas
+          </Button>
+        )}
+      </Heading>
+      {all.error && <ErrorNotice>{all.error.message}</ErrorNotice>}
       {data.isPending ? (
         <LoadingState />
       ) : data.error ? (
@@ -302,7 +324,7 @@ function Notice({
   return (
     <article className={`op-event ${n.readAt ? 'op-read' : ''}`}>
       <Status value={n.severity} />
-      <h3>{n.title}</h3>
+      <h3>{n.linkPath ? <Link to={n.linkPath}>{n.title}</Link> : n.title}</h3>
       <p>{n.message}</p>
       <small>{date(n.createdAt)}</small>
       {!n.readAt && !readOnly && (
@@ -376,7 +398,7 @@ function ManualIncident({ close }: { close: () => void }) {
         </label>
         <p className="field-hint op-full">
           Use para problemas que as checagens não enxergam. Incidentes manuais só são encerrados por
-          uma pessoa, depois de uma checagem saudável recente.
+          uma pessoa.
         </p>
         <div className="op-full op-form-actions">
           <Button pending={open.isPending} disabled={!services.data?.length}>

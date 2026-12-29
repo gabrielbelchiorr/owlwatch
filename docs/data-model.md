@@ -1,6 +1,6 @@
 # Modelo de dados atual
 
-Schema versionado em V1 (identidade/auditoria), V2 (operações e identidade avançada), V3 (cancelamento de janelas) e V4 (índices de retenção/histórico, semântica dos contadores, origem e reaberturas de incidentes). Hibernate valida as entidades JPA; novas operações usam JDBC parametrizado sobre o mesmo PostgreSQL e gerenciador transacional.
+Schema versionado em V1 (identidade/auditoria), V2 (operações e identidade avançada), V3 (cancelamento de janelas), V4 (índices de retenção/histórico, semântica dos contadores, origem e reaberturas de incidentes) e V5 (canais de alerta, tokens de integração, versão do deploy e link das notificações). Hibernate valida as entidades JPA; novas operações usam JDBC parametrizado sobre o mesmo PostgreSQL e gerenciador transacional.
 
 ```mermaid
 erDiagram
@@ -17,6 +17,9 @@ erDiagram
  APP_USERS ||--o{ IDENTITY_TOKENS : owns
  APP_USERS ||--o{ MFA_RECOVERY_CODES : recovers
  ORGANIZATIONS ||--o{ MAIL_OUTBOX : queues
+ ORGANIZATIONS ||--o{ ALERT_CHANNELS : alerts
+ ALERT_CHANNELS ||--o{ CHANNEL_OUTBOX : queues
+ ORGANIZATIONS ||--o{ INTEGRATION_TOKENS : authorizes
  ORGANIZATIONS ||--o{ AUDIT_EVENTS : records
  ORGANIZATIONS ||--o| PUBLIC_PAGES : publishes
 ```
@@ -30,10 +33,13 @@ erDiagram
 | `incidents` | Índice parcial único de incidente ativo por serviço; FK composta; datas de ACK/resolução; `source` AUTOMATIC/MANUAL e `reopened_count` (V4) |
 | `incident_events` | Timeline de ator/tipo/mensagem; FK composta com incidente |
 | `service_windows` | MAINTENANCE/SILENCE, datas, motivo e `cancelled_at`; duração limitada pela aplicação |
-| `service_annotations` | Deploy/change/note com timestamp e ator |
+| `service_annotations` | Deploy/change/note com timestamp, ator (nulo quando veio do CI) e `version` |
 | `notifications` | Unique `(user_id,event_key)`; tenant e recipient obrigatórios |
 | `notification_preferences` | Por tenant/usuário; e-mail exige confirmação |
 | `mail_outbox` | Chave de entrega única, claim/lease, tentativas, backoff e estado |
+| `alert_channels` | Discord/Slack por tenant; URL cifrada com AES-GCM; severidade mínima |
+| `channel_outbox` | Mesmo padrão da `mail_outbox`; chave `canal:evento` única; apagada junto com o canal |
+| `integration_tokens` | Somente o hash SHA-256; último uso e revogação |
 | `identity_tokens` | Somente hash do token; propósito, e-mail/role quando convite, expiração e used_at |
 | `mfa_recovery_codes` | Hash por usuário e uso único |
 | `hourly_metrics` | Unique `(service_id,hour)`; contagens e histograma, sem média de p95 |

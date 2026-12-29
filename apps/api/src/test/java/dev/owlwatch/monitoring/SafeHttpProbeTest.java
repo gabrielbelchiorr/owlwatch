@@ -29,9 +29,14 @@ class SafeHttpProbeTest {
                         String current = mode.get();
                         if (current.equals("slow")) Thread.sleep(150);
                         if (current.equals("timeout")) Thread.sleep(2000);
+                        if (current.equals("endless")) {
+                            exchange.sendResponseHeaders(200, 0);
+                            byte[] chunk = "needle ".repeat(1000).getBytes(StandardCharsets.UTF_8);
+                            while (true) exchange.getResponseBody().write(chunk);
+                        }
                         byte[] body =
                                 (current.equals("large")
-                                                ? "x".repeat(40000)
+                                                ? "needle" + "x".repeat(40000) + "tail"
                                                 : "{\"status\":\"ok\"}")
                                         .getBytes(StandardCharsets.UTF_8);
                         if (current.equals("redirect"))
@@ -85,13 +90,29 @@ class SafeHttpProbeTest {
     }
 
     @Test
-    void neverFollowsRedirectAndLimitsBody() {
+    void neverFollowsRedirect() {
         mode.set("redirect");
         assertThat(probe.check("demo:checkout", 1000, 500, 200, "").httpStatus()).isEqualTo(302);
         assertThat(secretHits.get()).isZero();
+    }
+
+    @Test
+    void largePageIsHealthyAndContentIsSearchedOnlyInTheFirst32Kb() {
         mode.set("large");
-        assertThat(probe.check("demo:checkout", 1000, 500, 200, "").errorCode())
+        assertThat(probe.check("demo:checkout", 1000, 500, 200, "").outcome()).isEqualTo("HEALTHY");
+        assertThat(probe.check("demo:checkout", 1000, 500, 200, "needle").outcome())
+                .isEqualTo("HEALTHY");
+        assertThat(probe.check("demo:checkout", 1000, 500, 200, "tail").errorCode())
                 .isEqualTo("BODY_LIMIT");
+    }
+
+    @Test
+    void endlessBodyDoesNotHoldTheCheck() {
+        mode.set("endless");
+        long start = System.nanoTime();
+        assertThat(probe.check("demo:checkout", 1500, 1000, 200, "needle").outcome())
+                .isEqualTo("HEALTHY");
+        assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isLessThan(1500);
     }
 
     @Test

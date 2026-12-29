@@ -1,5 +1,6 @@
 package dev.owlwatch.identity.application;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.audit.application.AuditService;
 import dev.owlwatch.identity.infrastructure.SessionUser;
 import dev.owlwatch.notifications.application.NotificationService;
@@ -38,7 +39,8 @@ public class AccountLifecycle {
         String normalized = email == null ? "" : AccountPolicy.normalizeEmail(email);
         if (normalized.length() > 254) return;
         var users =
-                db.queryForList(
+                db
+                        .queryForList(
                                 "select id,email from app_users where email=? and enabled",
                                 normalized)
                         .stream()
@@ -109,7 +111,7 @@ public class AccountLifecycle {
                 db.queryForList(
                         "update identity_tokens set used_at=now() where token_hash=? and purpose='RESET' and used_at is null and expires_at>now() returning user_id",
                         MfaService.hash(token));
-        if (rows.isEmpty()) throw new IllegalArgumentException("Link inválido ou expirado.");
+        if (rows.isEmpty()) throw new RuleViolation("Link inválido ou expirado.");
         UUID user = (UUID) rows.getFirst().get("user_id");
         db.update(
                 "update app_users set password_hash=?,session_version=session_version+1 where id=?",
@@ -128,7 +130,7 @@ public class AccountLifecycle {
                         "update identity_tokens set used_at=now() where token_hash=? and purpose='VERIFY' and user_id=? and used_at is null and expires_at>now()",
                         MfaService.hash(token),
                         user);
-        if (used != 1) throw new IllegalArgumentException("Link inválido ou expirado.");
+        if (used != 1) throw new RuleViolation("Link inválido ou expirado.");
         db.update("update app_users set email_verified=true where id=?", user);
         auditForMemberships(user, "EMAIL_VERIFIED");
     }
@@ -144,7 +146,7 @@ public class AccountLifecycle {
                 db.queryForList(
                         "update identity_tokens set used_at=now() where token_hash=? and purpose='VERIFY' and used_at is null and expires_at>now() returning user_id",
                         MfaService.hash(token));
-        if (rows.isEmpty()) throw new IllegalArgumentException("Link inválido ou expirado.");
+        if (rows.isEmpty()) throw new RuleViolation("Link inválido ou expirado.");
         UUID user = (UUID) rows.getFirst().get("user_id");
         db.update("update app_users set email_verified=true where id=?", user);
         auditForMemberships(user, "EMAIL_VERIFIED");
@@ -156,7 +158,7 @@ public class AccountLifecycle {
                 db.queryForList(
                         "select t.email,t.role,o.name as organization_name,exists(select 1 from app_users u where u.email=t.email) as account_exists from identity_tokens t join organizations o on o.id=t.organization_id where t.token_hash=? and t.purpose='INVITE' and t.used_at is null and t.expires_at>now()",
                         MfaService.hash(token));
-        if (rows.isEmpty()) throw new IllegalArgumentException("Convite inválido ou expirado.");
+        if (rows.isEmpty()) throw new RuleViolation("Convite inválido ou expirado.");
         var row = rows.getFirst();
         return Map.of(
                 "email", row.get("email"),
@@ -175,12 +177,12 @@ public class AccountLifecycle {
         AccountPolicy.validatePassword(password);
         String name = displayName == null ? "" : displayName.strip();
         if (name.length() < 2 || name.length() > 100)
-            throw new IllegalArgumentException("Informe um nome entre 2 e 100 caracteres.");
+            throw new RuleViolation("Informe um nome entre 2 e 100 caracteres.");
         var rows =
                 db.queryForList(
                         "select id,email,role,organization_id from identity_tokens where token_hash=? and purpose='INVITE' and used_at is null and expires_at>now() for update",
                         MfaService.hash(token));
-        if (rows.isEmpty()) throw new IllegalArgumentException("Convite inválido ou expirado.");
+        if (rows.isEmpty()) throw new RuleViolation("Convite inválido ou expirado.");
         var row = rows.getFirst();
         String email = (String) row.get("email");
         UUID org = (UUID) row.get("organization_id");
@@ -189,14 +191,14 @@ public class AccountLifecycle {
                         "select exists(select 1 from app_users where email=?)",
                         Boolean.class,
                         email)))
-            throw new IllegalArgumentException(
+            throw new RuleViolation(
                     "Já existe uma conta com este e-mail. Entre e aceite o convite.");
         db.queryForObject("select id from organizations where id=? for update", UUID.class, org);
         if (db.queryForObject(
                         "select count(*) from memberships where organization_id=?",
                         Integer.class,
                         org)
-                >= 50) throw new IllegalArgumentException("Equipe cheia.");
+                >= 50) throw new RuleViolation("Equipe cheia.");
         UUID user = UUID.randomUUID();
         db.update(
                 "insert into app_users(id,display_name,email,password_hash,email_verified) values (?,?,?,?,true)",
@@ -250,7 +252,7 @@ public class AccountLifecycle {
                 || email.length() > 254
                 || role == null
                 || !Set.of("ADMIN", "OPERATOR", "VIEWER").contains(role))
-            throw new IllegalArgumentException("Convite inválido.");
+            throw new RuleViolation("Informe um e-mail e um papel válidos.");
         db.queryForObject(
                 "select id from organizations where id=? for update",
                 UUID.class,
@@ -259,15 +261,14 @@ public class AccountLifecycle {
                         "select count(*) from memberships where organization_id=?",
                         Integer.class,
                         user.organizationId())
-                >= 50) throw new IllegalArgumentException("Limite de equipe atingido.");
+                >= 50) throw new RuleViolation("Limite de equipe atingido.");
         String normalized = AccountPolicy.normalizeEmail(email);
         if (Boolean.TRUE.equals(
                 db.queryForObject(
                         "select exists(select 1 from identity_tokens where organization_id=? and email=? and purpose='INVITE' and used_at is null and expires_at>now())",
                         Boolean.class,
                         user.organizationId(),
-                        normalized)))
-            throw new IllegalArgumentException("Já existe um convite ativo.");
+                        normalized))) throw new RuleViolation("Já existe um convite ativo.");
         issue(null, user.organizationId(), normalized, "INVITE", role);
         audit.record(user.organizationId(), user.id(), "INVITATION_CREATED", user.organizationId());
     }
@@ -279,7 +280,7 @@ public class AccountLifecycle {
                         "select * from identity_tokens where token_hash=? and purpose='INVITE' and used_at is null and expires_at>now() for update",
                         MfaService.hash(token));
         if (rows.isEmpty() || !user.email().equals(rows.getFirst().get("email")))
-            throw new IllegalArgumentException("Convite inválido para esta conta.");
+            throw new RuleViolation("Convite inválido para esta conta.");
         var row = rows.getFirst();
         UUID org = (UUID) row.get("organization_id");
         db.queryForObject("select id from organizations where id=? for update", UUID.class, org);
@@ -287,7 +288,7 @@ public class AccountLifecycle {
                         "select count(*) from memberships where organization_id=?",
                         Integer.class,
                         org)
-                >= 50) throw new IllegalArgumentException("Equipe cheia.");
+                >= 50) throw new RuleViolation("Equipe cheia.");
         db.update(
                 "insert into memberships(id,organization_id,user_id,role) values (?,?,?,?) on conflict(organization_id,user_id) do nothing",
                 UUID.randomUUID(),
@@ -302,7 +303,7 @@ public class AccountLifecycle {
     @Transactional
     public void member(SessionUser actor, UUID target, String role, boolean remove) {
         if (!remove && (role == null || !Set.of("ADMIN", "OPERATOR", "VIEWER").contains(role)))
-            throw new IllegalArgumentException("Papel inválido.");
+            throw new RuleViolation("Papel inválido.");
         db.queryForObject(
                 "select id from organizations where id=? for update",
                 UUID.class,
@@ -312,15 +313,14 @@ public class AccountLifecycle {
                         "select role from memberships where organization_id=? and user_id=?",
                         actor.organizationId(),
                         target);
-        if (rows.isEmpty()) throw new IllegalArgumentException("Membro inválido.");
+        if (rows.isEmpty()) throw new RuleViolation("Membro inválido.");
         if ("ADMIN".equals(rows.getFirst().get("role"))
                 && (remove || !"ADMIN".equals(role))
                 && db.queryForObject(
                                 "select count(*) from memberships where organization_id=? and role='ADMIN'",
                                 Integer.class,
                                 actor.organizationId())
-                        <= 1)
-            throw new IllegalArgumentException("A equipe precisa manter um administrador.");
+                        <= 1) throw new RuleViolation("A equipe precisa manter um administrador.");
         if (remove)
             db.update(
                     "delete from memberships where organization_id=? and user_id=?",

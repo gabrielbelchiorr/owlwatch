@@ -4,7 +4,7 @@
 
 **Visibilidade para sua operação.** Plataforma de monitoramento HTTP, gestão de incidentes e confiabilidade, com Java 21/Spring Boot e React/TypeScript.
 
-Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashboard em tempo real (SSE), incidentes com runbooks, janelas de manutenção, alertas por e-mail, SLOs, MFA, recuperação de acesso, equipes e uma demonstração isolada.
+Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashboard em tempo real (SSE), incidentes com runbooks, janelas de manutenção, alertas por e-mail, Discord e Slack, deploys do CI ligados aos incidentes, SLOs, MFA, recuperação de acesso, equipes e uma demonstração isolada.
 
 ![Visão geral do Owlwatch com status dos serviços, latência p50/p95 e série de latência](docs/images/overview.png)
 
@@ -12,10 +12,11 @@ Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashbo
 
 ## Em poucas palavras
 
-- **Monólito modular** (`identity`, `monitoring`, `incidents`, `notifications`, `reporting`, `audit`) com Spring Boot 4, PostgreSQL 17 e Flyway; React 19 + TypeScript 7 no front.
+- **Monólito modular** (`identity`, `monitoring`, `incidents`, `changes`, `notifications`, `reporting`, `audit`) com Spring Boot 4, PostgreSQL 17 e Flyway; React 19 + TypeScript 7 no front.
 - **Motor de checagens concorrente** com claims `FOR UPDATE SKIP LOCKED`, leases com token e descarte de resultados antigos: duas instâncias nunca gravam a mesma execução.
 - **Defesa contra SSRF:** allowlist, validação de IP após o DNS, conexão fixada no endereço aprovado, sem redirects e com limites de corpo e tempo.
 - **Ciclo de incidente completo:** histerese para abrir e recuperar, estado "Em recuperação", reabertura em caso de oscilação, ACK, responsável, timeline e revisão pós-incidente.
+- **"O que mudou antes de cair?":** o CI avisa cada deploy por um token próprio, e o alerta e o incidente mostram qual versão tinha acabado de subir.
 - **Segurança de identidade:** sessão com CSRF, MFA TOTP com segredo AES-GCM, revogação por versão de sessão, limite de login por IP e por conta, isolamento por organização em todas as consultas.
 - **Testes reais em CI:** JUnit + Testcontainers (PostgreSQL de verdade, sem H2), Vitest, Playwright em desktop e mobile com axe, e um ensaio de queda da API e do banco em Docker — os quatro jobs rodam a cada push.
 
@@ -56,6 +57,8 @@ O histórico de revisões técnicas (o que foi encontrado, corrigido e por quê)
 - Incidente único por serviço; três checagens não saudáveis seguidas (falha ou lentidão, em qualquer combinação) abrem um incidente, e três falhas o tornam crítico. Inclui escalonamento, reconhecimento, responsável, comentários, estado "Em recuperação" até a confirmação, recuperação após dois sucessos, reabertura se o serviço voltar a falhar em até 30 min, abertura manual e revisão pós-incidente.
 - Janelas de manutenção e silenciamento com motivo, prazo e cancelamento. Manutenção preserva checagens e exclui amostras elegíveis do SLO.
 - Central de notificações, certificado próximo do vencimento, lembretes, preferências, e-mail por outbox, deduplicação, retries e registro de entregas.
+- Canais Discord e Slack por organização, com severidade mínima, teste de envio e a mesma outbox com retries do e-mail. O alerta traz a causa observada, o último deploy e o link do incidente; a URL do webhook fica cifrada.
+- Deploys enviados pelo pipeline (`POST /api/v1/ingest/deployments`) com token revogável, marcados no gráfico de latência e listados no incidente quando ocorreram na hora anterior.
 - SLO de checagens em sete dias, orçamento restante e alertas de consumo com múltiplas janelas e amostragem mínima. Não representa uptime contínuo nem uma SLA contratual.
 - Disponibilidade diária de 30 ou 90 dias por serviço, calculada a partir dos agregados horários que sobrevivem à retenção dos dados brutos.
 - Recuperação/verificação por token com hash, expiração e uso único; convites vinculados ao e-mail, que também criam a conta de quem ainda não tem uma; troca de organização validada no servidor; papéis e proteção do último administrador.
@@ -69,9 +72,9 @@ Veja [feature-matrix.md](docs/feature-matrix.md) para a situação de implementa
 
 ## Stack e arquitetura
 
-Java 21, Spring Boot 4.1.2, Security, JPA/Hibernate para identidade, JDBC parametrizado para leases/analytics, PostgreSQL 17.11 no Compose/Testcontainers, Flyway e Springdoc 3.2.1. React 19, TypeScript 7, Vite 8, Tailwind 4, TanStack Query 5 e Router 7.
+Java 21, Spring Boot 4.1.4, Security, JPA/Hibernate para identidade, JDBC parametrizado para leases/analytics, PostgreSQL 17.11 no Compose/Testcontainers, Flyway e Springdoc 3.3.0. React 19, TypeScript 7, Vite 8, Tailwind 4, TanStack Query 5 e Router 7.
 
-Monólito modular: `identity`, `monitoring`, `incidents`, `notifications`, `reporting`, `audit`, `shared` e adaptador `demo`. SSE invalida snapshots do tenant; dados de negócio não dependem da memória do stream. As séries são SVG interativo com seleção por teclado e tabela de apoio, sem biblioteca pesada de gráficos.
+Monólito modular: `identity`, `monitoring`, `incidents`, `changes`, `notifications`, `reporting`, `audit`, `shared` e adaptador `demo`. SSE invalida snapshots do tenant; dados de negócio não dependem da memória do stream. As séries são SVG interativo com seleção por teclado e tabela de apoio, sem biblioteca pesada de gráficos.
 
 Jupiter 6 é gerenciado pelo BOM para compatibilidade com Spring Framework 7. Sem Redis, Kafka, Kubernetes ou microsserviços.
 
@@ -101,9 +104,10 @@ Em outro terminal: `cd apps/web`, `npm ci`, `npm run dev`. Abrir http://localhos
 | `DEMO_BASE_URL` | Endereço fixo configurado pelo operador; só ativo em demo não-prod |
 | `ENGINE_ENABLED` | Ativa scheduler; nos testes determinísticos fica false |
 | `MAIL_ENABLED` | Habilita entrega SMTP; sem configuração real fica false |
+| `CHANNELS_ENABLED` | `true` por padrão; `false` interrompe os envios ao Discord/Slack sem apagar os canais |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_STARTTLS` | SMTP; prod exige STARTTLS |
 | `MAIL_FROM`, `PUBLIC_BASE_URL` | Remetente e origem dos links; configurar HTTPS no domínio real |
-| `OWLWATCH_MFA_KEY` ou `OWLWATCH_MFA_KEY_FILE` | 32 bytes Base64 para AES-GCM; preservar em backup protegido |
+| `OWLWATCH_MFA_KEY` ou `OWLWATCH_MFA_KEY_FILE` | 32 bytes Base64 para AES-GCM (segredos MFA e URLs de webhook); preservar em backup protegido |
 | `OWLWATCH_TELEMETRY_KEY` ou `OWLWATCH_TELEMETRY_KEY_FILE` | Credencial exclusiva de coleta, mínimo 32 caracteres |
 | `REGISTRATION_ENABLED` | Cadastro self-service, desativado por padrão fora de dev |
 | `OP_TEST_DB_URL`, `OP_TEST_DB_USERNAME`, `OP_TEST_DB_PASSWORD` | Alternativa explícita aos containers, exige banco `owlwatch_test` |

@@ -1,6 +1,6 @@
 # Arquitetura operacional
 
-Monólito modular Java 21 / Spring Boot 4.1.2, React / TypeScript e PostgreSQL. A fundação de identidade usa JPA; leases, outbox e consultas analíticas usam JDBC parametrizado para expor explicitamente os locks e operações SQL necessárias. Todas as alterações de schema são Flyway.
+Monólito modular Java 21 / Spring Boot 4.1.4, React / TypeScript e PostgreSQL. A fundação de identidade usa JPA; leases, outbox e consultas analíticas usam JDBC parametrizado para expor explicitamente os locks e operações SQL necessárias. Todas as alterações de schema são Flyway.
 
 ```mermaid
 flowchart TD
@@ -14,7 +14,9 @@ flowchart TD
  H --> R["Resultado e incidente em transação"]
  R --> D
  R --> O["Central e outbox"]
- O --> M["SMTP"]
+ O --> M["SMTP · Discord · Slack"]
+ P["Pipeline de CI · token"] --> G["Changes · deploys"]
+ G --> D
  C --> V["SSE · snapshots e reconexão"]
  V --> B
 ```
@@ -26,7 +28,7 @@ flowchart TD
 - Claim: SELECT FOR UPDATE SKIP LOCKED, até 8 serviços; gravar lease e próximo horário, commit; HTTP fora da transação; finalizar somente se token ainda coincide e lease não expirou.
 - Configuração/pausa invalida o token do lease. Resposta antiga não muda estado nem incidente. Unique `(service_id,scheduled_at)` e lock por serviço protegem corrida de finalizações.
 - Incidente tem índice parcial único por serviço enquanto ativo. Três falhas/degradações abrem; indisponibilidade escalona o mesmo incidente; dois sucessos recuperam e, entre o primeiro e o segundo, o serviço fica RECOVERING. ACK não altera serviço.
-- A alteração do incidente e a criação de notificações/outbox pertencem à mesma transação. SMTP roda depois, com retries e chave de deduplicação; entrega é pelo menos uma vez.
+- A alteração do incidente e a criação de notificações/outbox pertencem à mesma transação. SMTP e canais rodam depois, com retries e chave de deduplicação; entrega é pelo menos uma vez.
 - Manutenção mantém as checagens, marca amostras não elegíveis para SLO e suspende abertura/alertas. Silenciamento suspende notificações, não a detecção. Cancelamento é explícito e auditado.
 - Sem amostra recente: UNKNOWN. Pausado: PAUSED. Nunca inferir sucesso durante ausência de coleta. Taxa de sucesso é calculada sobre amostras elegíveis, não uptime contínuo.
 - SSE tem limite 3 por usuário, 20 por organização e 500 no processo. Revalida sessão/versão/papel, encerra em revogação e reconcilia por consultas. Nenhum dado crítico depende da entrega do stream.
@@ -38,7 +40,8 @@ flowchart TD
 | `identity` | Conta, membership, tokens, MFA e convites |
 | `monitoring` | Políticas de destino, catálogo, claims, transporte e resultados |
 | `incidents` | Ciclo de vida, regras e timeline |
-| `notifications` | Central, preferências, outbox e SMTP |
+| `changes` | Tokens de integração, deploys do CI e relação temporal com incidentes |
+| `notifications` | Central, preferências, outbox, SMTP e canais Discord/Slack |
 | `reporting` | Dashboard, SLO, retenção, SSE e projeção pública |
 | `audit` | Registro de ações sensíveis por organização |
 | `shared` | Configuração, persistência auxiliar, segurança e erros |
@@ -47,7 +50,7 @@ flowchart TD
 | `infra/` | Prometheus, regras e Grafana provisionado |
 | `scripts/` | Segredos de desenvolvimento, backup e restauração isolada |
 
-Manter dependências simples entre módulos: monitoring → incidents → notifications; identity → notifications/audit. Controllers recebem DTOs e aplicam autorização; serviços de aplicação definem transações. Repositories/JDBC não são expostos como parâmetros de consulta ao cliente.
+Manter dependências simples entre módulos: monitoring → incidents → changes/notifications; reporting → changes; identity → notifications/audit. Controllers recebem DTOs e aplicam autorização; serviços de aplicação definem transações. Repositories/JDBC não são expostos como parâmetros de consulta ao cliente.
 
 ## Limites operacionais
 

@@ -1,5 +1,6 @@
 package dev.owlwatch.monitoring.domain;
 
+import dev.owlwatch.shared.RuleViolation;
 import java.net.*;
 import java.util.*;
 
@@ -13,7 +14,14 @@ import java.util.*;
 public final class EndpointPolicy {
     /** Nomes que por convenção apontam para redes internas ou metadados de nuvem. */
     private static final List<String> INTERNAL_SUFFIXES =
-            List.of(".localhost", ".local", ".internal", ".lan", ".home.arpa", ".intranet", ".corp");
+            List.of(
+                    ".localhost",
+                    ".local",
+                    ".internal",
+                    ".lan",
+                    ".home.arpa",
+                    ".intranet",
+                    ".corp");
 
     private static final java.util.regex.Pattern DNS_NAME =
             java.util.regex.Pattern.compile(
@@ -46,12 +54,12 @@ public final class EndpointPolicy {
                 || endpoint.contains("\\")
                 || endpoint.contains("%")
                 || endpoint.chars().anyMatch(c -> c <= 32 || c >= 127))
-            throw new IllegalArgumentException("Endpoint inválido.");
+            throw new RuleViolation("Endpoint inválido.");
         URI uri;
         try {
             uri = URI.create(endpoint);
         } catch (RuntimeException error) {
-            throw new IllegalArgumentException("Endpoint inválido.");
+            throw new RuleViolation("Endpoint inválido.");
         }
         String host = uri.getHost();
         if (!Set.of("http", "https").contains(uri.getScheme())
@@ -64,16 +72,17 @@ public final class EndpointPolicy {
                 || host.matches("[0-9.]+")
                 || host.endsWith(".")
                 || !hostAllowed(host))
-            throw new IllegalArgumentException("Destino não autorizado.");
+            throw new RuleViolation(
+                    "Destino não autorizado. O host precisa ser liberado pelo operador (ALLOWED_MONITOR_HOSTS); use http ou https, sem porta, credenciais ou parâmetros na URL.");
         // Só portas padrão; path é preservado sem escapes ou credenciais e nunca controla o host.
         return uri;
     }
 
     public InetAddress[] approve(InetAddress[] addresses) {
         if (addresses.length == 0 || addresses.length > 16)
-            throw new IllegalArgumentException("DNS não aprovado.");
+            throw new RuleViolation("DNS não aprovado.");
         for (InetAddress address : addresses)
-            if (!isPublic(address)) throw new IllegalArgumentException("Rede não permitida.");
+            if (!isPublic(address)) throw new RuleViolation("Rede não permitida.");
         return addresses.clone();
     }
 

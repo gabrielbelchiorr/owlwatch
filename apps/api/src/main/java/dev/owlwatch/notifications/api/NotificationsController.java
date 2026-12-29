@@ -30,6 +30,11 @@ public class NotificationsController {
         service.read(u.organizationId(), u.id(), id);
     }
 
+    @PostMapping("/read-all")
+    public void readAll(@AuthenticationPrincipal SessionUser u) {
+        service.readAll(u.organizationId(), u.id());
+    }
+
     @GetMapping("/preferences")
     public Object preferences(@AuthenticationPrincipal SessionUser u) {
         return service.preferences(u.organizationId(), u.id());
