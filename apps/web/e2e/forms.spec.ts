@@ -3,7 +3,10 @@ import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { formLogin, action, totp } from './helpers';
 
-test('operational forms, exports, postmortem and MFA use the real API', async ({ page }, info) => {
+test('operational forms, exports, postmortem and MFA use the real API', async ({
+  page,
+  playwright,
+}, info) => {
   test.skip(process.env.OP_TEST_DEMO !== 'true', 'Exige laboratório isolado.');
   test.setTimeout(150000);
   await formLogin(page);
@@ -52,6 +55,18 @@ test('operational forms, exports, postmortem and MFA use the real API', async ({
   const csv = await readFile((await download.path())!, 'utf8');
   expect(csv).toContain('checked_at');
   expect(csv).toContain('HEALTHY');
+  // Deploy informado pelo CI: só o token, sem sessão nem CSRF.
+  await page.goto('/settings');
+  await page.getByLabel('Nome do token').fill('Pipeline ' + info.project.name);
+  await page.getByRole('button', { name: 'Gerar token' }).click();
+  const token = await page.locator('code.op-secret').innerText();
+  const pipeline = await playwright.request.newContext({ baseURL: info.project.use.baseURL });
+  const deploy = await pipeline.post('/api/v1/ingest/deployments', {
+    headers: { Authorization: 'Bearer ' + token },
+    data: { serviceId, version: 'v2.0.0', description: 'Novo checkout' },
+  });
+  expect(deploy.status()).toBe(201);
+  await pipeline.dispose();
   await action(page, '/api/v1/demo/scenario', { mode: 'down' });
   let incidentId = '';
   await expect
@@ -69,6 +84,9 @@ test('operational forms, exports, postmortem and MFA use the real API', async ({
     )
     .not.toBe('');
   await page.goto('/incidents/' + incidentId);
+  await expect(
+    page.getByRole('region', { name: 'Mudanças antes do incidente' }).getByText('Deploy · v2.0.0'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Reconhecer incidente' }).click();
   await expect(page.getByText('Reconhecido', { exact: true })).toBeVisible();
   await page.getByLabel('Comentário ou revisão').fill('HTTP 500 confirmado no laboratório');

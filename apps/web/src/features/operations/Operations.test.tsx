@@ -52,6 +52,7 @@ beforeEach(() => {
         if (path === '/api/v1/services') data = { ...service, ...body };
         if (path.endsWith('/mfa/begin'))
           data = { secret: 'TESTONLYSECRET', uri: 'otpauth://totp/lab' };
+        if (path.endsWith('/integrations/tokens')) data = { token: 'owl_test-only' };
         if (path.endsWith('/mfa/confirm')) {
           mfa = true;
           data = { recoveryCodes: Array.from({ length: 10 }, (_, i) => `recovery-${i}`) };
@@ -229,6 +230,67 @@ it('sends invitations and completes MFA enrollment through labelled controls', a
   expect(screen.getByText(/recovery-9/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Já salvei os códigos' }));
   expect(screen.queryByText(/recovery-9/)).not.toBeInTheDocument();
+});
+it('adds an alert channel without keeping the webhook URL on screen', async () => {
+  page(<Settings admin />);
+  const url = await screen.findByLabelText(/URL do webhook/);
+  fireEvent.change(screen.getByLabelText('Nome do canal'), { target: { value: 'Plantão' } });
+  fireEvent.change(url, { target: { value: 'https://discord.com/api/webhooks/1/x' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar canal' }));
+  await waitFor(() =>
+    expect(calls.find((c) => c.path.endsWith('/notifications/channels'))?.body).toEqual({
+      kind: 'DISCORD',
+      name: 'Plantão',
+      url: 'https://discord.com/api/webhooks/1/x',
+      minimumSeverity: 'WARNING',
+    }),
+  );
+  await waitFor(() => expect(url).toHaveValue(''));
+});
+it('shows a new integration token once', async () => {
+  page(<Settings admin />);
+  fireEvent.change(await screen.findByLabelText('Nome do token'), {
+    target: { value: 'GitHub Actions' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar token' }));
+  await screen.findByText('owl_test-only');
+  fireEvent.click(screen.getByRole('button', { name: 'Já copiei o token' }));
+  expect(screen.queryByText('owl_test-only')).not.toBeInTheDocument();
+});
+it('hides integrations from members who are not administrators', async () => {
+  page(<Settings admin={false} />);
+  await screen.findByRole('heading', { name: 'Equipe e segurança' });
+  expect(screen.queryByText('Canais de alerta')).not.toBeInTheDocument();
+  expect(screen.queryByText('Deploys enviados pelo CI')).not.toBeInTheDocument();
+});
+it('shows what changed right before the incident opened', async () => {
+  page(<IncidentDetail canEdit />, '/incidents/incident-1', '/incidents/:id');
+  await screen.findByRole('heading', { name: 'Mudanças antes do incidente' });
+  expect(screen.getByText('Deploy · v1.4.0')).toBeInTheDocument();
+});
+it('marks only the deploys inside the charted period', () => {
+  const point = { total: 1, healthy: 1, failures: 0, meanLatencyMs: 10, p95: 10 };
+  const deploy = (id: string, version: string, occurredAt: string) => ({
+    id,
+    version,
+    occurredAt,
+    kind: 'DEPLOY',
+    message: '',
+  });
+  const view = render(
+    <Chart
+      points={[
+        { ...point, bucket: '2026-11-04T10:00:00Z' },
+        { ...point, bucket: '2026-11-04T10:05:00Z' },
+      ]}
+      deploys={[
+        deploy('a', 'v1', '2026-11-04T10:02:00Z'),
+        deploy('b', 'v0', '2026-11-04T09:00:00Z'),
+      ]}
+    />,
+  );
+  expect(view.container.querySelectorAll('.op-deploy-mark')).toHaveLength(1);
+  expect(screen.getByText(/1 deploy no período: v1/)).toBeInTheDocument();
 });
 it('offers no identity mutations to the shared demo visitor', async () => {
   page(<Settings admin={false} readOnlyDemo />);

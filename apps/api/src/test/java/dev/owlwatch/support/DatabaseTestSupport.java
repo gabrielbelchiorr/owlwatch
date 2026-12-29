@@ -43,6 +43,8 @@ public abstract class DatabaseTestSupport {
                                 : System.getenv("OP_TEST_DB_PASSWORD"));
         registry.add("owlwatch.registration-enabled", () -> true);
         registry.add("owlwatch.engine-enabled", () -> false);
+        // Nenhum teste pode enviar mensagens a provedores reais.
+        registry.add("owlwatch.channels-enabled", () -> false);
         registry.add("server.servlet.session.cookie.secure", () -> false);
     }
 }

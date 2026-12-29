@@ -1,5 +1,6 @@
 package dev.owlwatch.audit.api;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.audit.infrastructure.AuditRepository;
 import dev.owlwatch.identity.domain.UserAccount;
 import dev.owlwatch.identity.infrastructure.SessionUser;
@@ -29,8 +30,7 @@ public class AuditController {
             @AuthenticationPrincipal SessionUser user,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        if (page < 0 || size < 1 || size > 100)
-            throw new IllegalArgumentException("Paginação inválida.");
+        if (page < 0 || size < 1 || size > 100) throw new RuleViolation("Paginação inválida.");
         var events =
                 repository.findByOrganizationIdOrderByOccurredAtDescIdDesc(
                         user.organizationId(), PageRequest.of(page, size));
@@ -43,9 +43,7 @@ public class AuditController {
                                         .filter(Objects::nonNull)
                                         .collect(Collectors.toSet()))
                         .stream()
-                        .collect(
-                                Collectors.toMap(
-                                        UserAccount::getId, UserAccount::getDisplayName));
+                        .collect(Collectors.toMap(UserAccount::getId, UserAccount::getDisplayName));
         return new AuditPage(
                 events.stream()
                         .map(e ->

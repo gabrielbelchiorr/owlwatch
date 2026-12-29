@@ -36,6 +36,11 @@ Base `/api/v1`. Sessão HttpOnly com cookie `OWLWATCH_SESSION`, mesma origem e C
 | `GET /notifications`, `POST /notifications/{id}/read` | Somente notificações do próprio usuário e tenant |
 | `GET/PUT /notifications/preferences` | `{emailEnabled,minimumSeverity}`; e-mail exige endereço confirmado |
 | `GET /notifications/deliveries` | ADMIN; estado e tentativas, sem corpo/token de e-mail |
+| `POST /notifications/read-all` | Marca como lidas todas as notificações do próprio usuário no tenant |
+| `GET/POST /notifications/channels` | ADMIN; `{kind:DISCORD\|SLACK,name,url,minimumSeverity}`; até 5; a URL nunca volta na resposta |
+| `POST /notifications/channels/{id}/test`, `DELETE /notifications/channels/{id}` | ADMIN; teste passa pela outbox (202); excluir remove as entregas pendentes |
+| `GET/POST /integrations/tokens`, `DELETE /integrations/tokens/{id}` | ADMIN; até 10 ativos; valor exibido só na criação |
+| `POST /ingest/deployments` | Bearer `owl_…`, sem sessão nem CSRF; `{serviceId,version,description}`; 201, ou 200 com `duplicate:true` se a versão se repetir em 10 min; 60/min por token |
 | `GET/PUT /status-page` | ADMIN; `{slug,title,enabled}` |
 | `GET /public/status/{slug}` | Público; somente nomes/estados opt-in |
 | `GET /public/config` | Público; informa se demo está habilitada |
@@ -47,9 +52,11 @@ Catálogo de serviço: `name`, `description`, `endpoint`, `environment` (PRODUCT
 
 Ações de incidente: ACKNOWLEDGE, ASSIGN, COMMENT, RESOLVE, POSTMORTEM. Incidentes têm `source` (AUTOMATIC/MANUAL) e `reopenedCount`. Os manuais não são resolvidos por checagens saudáveis. Os automáticos reabrem se o serviço voltar a falhar até 30 minutos depois da recuperação e ainda não houver revisão. O detalhe inclui `assignedName` e `actorName` em cada evento. Janela: `{kind:MAINTENANCE|SILENCE,startsAt,endsAt,reason}` com timestamps ISO-8601. Anotações: DEPLOY, CHANGE, NOTE.
 
+RESOLVE exige o texto da resolução. Incidentes automáticos de um serviço ativo também exigem uma checagem saudável recente; os manuais e os de serviços pausados, não. O detalhe do incidente traz `recentChanges` (DEPLOY e CHANGE da hora anterior à abertura), e o relatório do serviço traz `deployments` (30 dias: total, seguidos de incidente automático em até 60 min e taxa). É proximidade no tempo, não prova de causa.
+
 `/actuator/health`, `/liveness` e `/readiness` são públicos e sem detalhes. `/actuator/prometheus` exige `Authorization: Bearer <credencial de máquina>`; cookie de ADMIN não dá esse acesso. Swagger/OpenAPI só em dev e ADMIN. Documentação de controllers é gerada; endpoints de login/logout do filtro seguem o contrato acima.
 
-Erros Problem Details: 400 validação/política; 401 autenticação/sessão revogada; 403 CSRF/permissão/read-only; 404 recurso não visível; 409 conflito; 413 corpo acima de 16 KiB; 429 limite, com Retry-After. Não refletir senha, hash, SQL ou stack trace. Correlacionar pelo header `X-Correlation-ID`.
+Erros Problem Details: 400 validação/política (`detail` explica a regra violada); 401 autenticação/sessão revogada; 403 CSRF/permissão/read-only; 404 recurso não visível; 409 conflito; 413 corpo acima de 16 KiB; 429 limite, com Retry-After. Não refletir senha, hash, SQL ou stack trace. Correlacionar pelo header `X-Correlation-ID`.
 
 
 ## Exportações autenticadas

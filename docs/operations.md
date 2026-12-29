@@ -6,7 +6,7 @@ Usar os comandos do README. `docker compose ... down` preserva volumes; `-v` apa
 
 A aplicação usa uma instância web e PostgreSQL. O scheduler e a outbox retomam trabalho vencido após leases expirarem. Monitorar atraso do scheduler, serviços sem dados recentes, erros de processamento, pool JDBC, heap e fila de e-mails. Não expor Prometheus, Grafana, Mailpit ou banco diretamente à internet.
 
-Grafana é provisionado com datasource Prometheus e oito painéis de JVM/HTTP/JDBC/motor/mail. Quatro regras Prometheus detectam indisponibilidade da API, scheduler parado, erros de processamento e pressão de heap. Encaminhamento de alertas de infraestrutura para um destino externo exige configuração operacional adicional; alertas de serviços já usam a central/outbox do Owlwatch.
+Grafana é provisionado com datasource Prometheus e dez painéis de JVM/HTTP/JDBC/motor/mail. Oito regras Prometheus detectam indisponibilidade da API, scheduler parado, erros de processamento e pressão de heap. Encaminhamento de alertas de infraestrutura para um destino externo exige configuração operacional adicional; alertas de serviços já usam a central/outbox do Owlwatch.
 
 ## Backups e restauração
 
@@ -29,7 +29,11 @@ A restauração recusa destino sem o sufixo `_restore_test` e sem confirmação 
 
 ## Retenção
 
-A cada hora UTC, consolidar buckets horários e apagar até 5 mil resultados brutos mais antigos que sete dias. Agregados ficam 90 dias; notificações 90; outbox sete dias; tokens expirados são removidos depois de um dia. O limite por lote evita uma transação de delete sem limite, mas deve ser medido conforme volume. Backlog de retenção exige ajuste operacional.
+A cada hora UTC, consolidar buckets horários e apagar os resultados brutos mais antigos que sete dias em lotes de 5 mil, até 400 lotes por execução. Agregados ficam 90 dias; notificações 90; outbox sete dias; tokens expirados são removidos depois de um dia. Cada lote tem a própria transação; se sobrar trabalho, o log registra `retention_backlog_remaining`.
+
+## Canais de alerta
+
+O envio sai do servidor para `discord.com`, `discordapp.com` ou `hooks.slack.com` na porta 443; liberar esses destinos se houver egress filtrado. São até seis tentativas com espera crescente, respeitando `Retry-After`; 401, 403 e 404 encerram a entrega na primeira. Acompanhar `owlwatch_channel_deliveries_total{outcome}`. `CHANNELS_ENABLED=false` interrompe os envios. Trocar a chave `OWLWATCH_MFA_KEY` invalida as URLs guardadas: recadastrar os canais.
 
 ## Critérios antes de deploy
 

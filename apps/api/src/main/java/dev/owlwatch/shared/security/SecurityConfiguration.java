@@ -78,7 +78,8 @@ public class SecurityConfiguration {
                                 "/api/v1/access/invite",
                                 "/api/v1/access/invite/preview",
                                 "/api/v1/public/**",
-                                "/api/v1/demo/access")
+                                "/api/v1/demo/access",
+                                "/api/v1/ingest/deployments")
                         .permitAll()
                         .requestMatchers(
                                 "/actuator/health",
@@ -95,7 +96,10 @@ public class SecurityConfiguration {
                         .anyRequest()
                         .authenticated());
         // Sem CORS: o browser usa a mesma origem via Vite/Nginx. Nenhum wildcard de origem.
-        http.csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()));
+        // Ingestão usa token Bearer próprio e ignora a sessão, então não há CSRF a proteger.
+        http.csrf(csrf ->
+                csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository())
+                        .ignoringRequestMatchers("/api/v1/ingest/**"));
         http.requestCache(cache -> cache.disable());
         http.formLogin(form ->
                 form.loginProcessingUrl("/api/v1/auth/login")

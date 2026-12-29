@@ -1,5 +1,6 @@
 package dev.owlwatch.monitoring.application;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.audit.application.AuditService;
 import dev.owlwatch.identity.infrastructure.SessionUser;
 import dev.owlwatch.monitoring.infrastructure.SafeHttpProbe;
@@ -101,9 +102,9 @@ public class ServiceCatalog {
         probe.validate(input.endpoint());
         if (input.intervalSeconds() < 30
                 && !(probe.demoEnabled() && input.endpoint().equals("demo:checkout")))
-            throw new IllegalArgumentException("Intervalo mínimo: 30 segundos.");
+            throw new RuleViolation("Intervalo mínimo: 30 segundos.");
         if (input.latencyThresholdMs() >= input.timeoutMs())
-            throw new IllegalArgumentException("Limite de latência deve ser menor que o timeout.");
+            throw new RuleViolation("Limite de latência deve ser menor que o timeout.");
         db.queryForObject(
                 "select id from organizations where id=? for update",
                 UUID.class,
@@ -114,7 +115,7 @@ public class ServiceCatalog {
                             "select count(*) from monitored_services where organization_id=?",
                             Long.class,
                             user.organizationId())
-                    >= 100) throw new IllegalArgumentException("Limite de 100 serviços atingido.");
+                    >= 100) throw new RuleViolation("Limite de 100 serviços atingido.");
             id = UUID.randomUUID();
             db.update(
                     "insert into monitored_services(id,organization_id,name,endpoint,environment,criticality,interval_seconds,timeout_ms,latency_threshold_ms,expected_status) values (?,?,?,?,?,?,?,?,?,?)",
@@ -230,7 +231,7 @@ public class ServiceCatalog {
     public List<Map<String, Object>> history(UUID org, UUID id, int hours, int page) {
         get(org, id);
         if (hours < 1 || hours > 168 || page < 0 || page > 10000)
-            throw new IllegalArgumentException("Período inválido.");
+            throw new RuleViolation("Período inválido.");
         return db.query(
                 "select id,scheduled_at,checked_at,http_status,latency_ms,outcome,error_code,certificate_expires_at from check_results where organization_id=? and service_id=? and checked_at>=? order by checked_at desc,id desc limit 100 offset ?",
                 Rows.MAP,
@@ -254,7 +255,7 @@ public class ServiceCatalog {
                 || reason == null
                 || reason.isBlank()
                 || reason.length() > 500)
-            throw new IllegalArgumentException("Janela inválida (máximo sete dias).");
+            throw new RuleViolation("Janela inválida (máximo sete dias).");
         UUID window = UUID.randomUUID();
         db.update(
                 "insert into service_windows(id,organization_id,service_id,kind,starts_at,ends_at,reason,actor_id) values (?,?,?,?,?,?,?,?)",
@@ -298,7 +299,7 @@ public class ServiceCatalog {
     public List<Map<String, Object>> annotations(UUID org, UUID id) {
         get(org, id);
         return db.query(
-                "select id,kind,message,occurred_at from service_annotations where organization_id=? and service_id=? order by occurred_at desc limit 100",
+                "select id,kind,message,version,occurred_at from service_annotations where organization_id=? and service_id=? order by occurred_at desc limit 100",
                 Rows.MAP,
                 org,
                 id);
@@ -311,8 +312,7 @@ public class ServiceCatalog {
                 || !Set.of("DEPLOY", "CHANGE", "NOTE").contains(kind)
                 || message == null
                 || message.isBlank()
-                || message.length() > 1000)
-            throw new IllegalArgumentException("Anotação inválida.");
+                || message.length() > 1000) throw new RuleViolation("Anotação inválida.");
         db.update(
                 "insert into service_annotations(id,organization_id,service_id,actor_id,kind,message) values (?,?,?,?,?,?)",
                 UUID.randomUUID(),

@@ -99,4 +99,6 @@ owlwatch:
   engine-enabled: ${ENGINE_ENABLED:true}
   mail-enabled: ${MAIL_ENABLED:false}
   mail-from: ${MAIL_FROM:owlwatch@example.test}
+  # Entrega em Discord/Slack; false interrompe os envios sem apagar os canais cadastrados.
+  channels-enabled: ${CHANNELS_ENABLED:true}
   public-base-url: ${PUBLIC_BASE_URL:http://localhost:3000}

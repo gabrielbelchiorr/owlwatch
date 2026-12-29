@@ -144,7 +144,14 @@ public class CheckCoordinator {
                 task.id(),
                 task.lease());
         incidents.transition(
-                task.org(), task.id(), task.name(), status, failure, degraded, success);
+                task.org(),
+                task.id(),
+                task.name(),
+                status,
+                failure,
+                degraded,
+                success,
+                cause(task, result));
         if (result.certificateExpiresAt() != null
                 && result.certificateExpiresAt().isBefore(checked.plus(Duration.ofDays(14))))
             notifications.publish(
@@ -156,6 +163,30 @@ public class CheckCoordinator {
                     "Validade: " + result.certificateExpiresAt());
         events.publishEvent(new OperationsChanged(task.org()));
         return true;
+    }
+
+    /** O que a última checagem observou, em uma frase que cabe no alerta. */
+    static String cause(Task task, ProbeResult result) {
+        String code = result.errorCode() == null ? "" : result.errorCode();
+        return "Última checagem: "
+                + switch (code) {
+                    case "" ->
+                            "resposta em "
+                                    + result.latencyMs()
+                                    + " ms, acima do limite de "
+                                    + task.threshold()
+                                    + " ms";
+                    case "HTTP_STATUS" ->
+                            "HTTP " + result.httpStatus() + " (esperado " + task.expected() + ")";
+                    case "TIMEOUT" -> "sem resposta em " + task.timeout() + " ms";
+                    case "CONTENT_MISMATCH" -> "o conteúdo esperado não apareceu na resposta";
+                    case "BODY_LIMIT" ->
+                            "o conteúdo esperado não apareceu nos primeiros 32 KB da resposta";
+                    case "TLS_ERROR" -> "falha na conexão segura (certificado ou TLS)";
+                    case "DESTINATION_BLOCKED" -> "destino não permitido pela política de rede";
+                    default -> "não foi possível conectar";
+                }
+                + ".";
     }
 
     private boolean automaticIncidentActive(Task task) {
@@ -182,10 +213,13 @@ public class CheckCoordinator {
 
     @Transactional
     public void reminders() {
+        String hour = clock.instant().atOffset(ZoneOffset.UTC).toString().substring(0, 13);
+        // Ignora quem já foi lembrado nesta hora: sem isso, com mais de 100 incidentes ativos os
+        // mesmos ocupavam o lote a cada minuto. Serviço pausado não gera lembrete.
         var rows =
                 db.queryForList(
-                        "select i.id,i.organization_id,i.service_id,i.severity,s.name from incidents i join monitored_services s on s.id=i.service_id where i.status<>'RESOLVED' and i.opened_at<now()-interval '30 minutes' limit 100");
-        String hour = clock.instant().atOffset(ZoneOffset.UTC).toString().substring(0, 13);
+                        "select i.id,i.organization_id,i.service_id,i.severity,s.name from incidents i join monitored_services s on s.id=i.service_id where i.status<>'RESOLVED' and s.enabled and i.opened_at<now()-interval '30 minutes' and not exists(select 1 from notifications n where n.organization_id=i.organization_id and n.event_key=i.id::text||':reminder:'||?) and not exists(select 1 from service_windows w where w.organization_id=i.organization_id and w.service_id=i.service_id and w.cancelled_at is null and w.starts_at<=now() and w.ends_at>now()) order by i.opened_at",
+                        hour);
         for (var row : rows)
             notifications.publish(
                     (UUID) row.get("organization_id"),
@@ -193,6 +227,7 @@ public class CheckCoordinator {
                     row.get("id") + ":reminder:" + hour,
                     (String) row.get("severity"),
                     "Incidente continua ativo: " + row.get("name"),
-                    "Consulte a timeline e o responsável; esta mensagem é limitada a uma por hora.");
+                    "Consulte a timeline e o responsável; esta mensagem é limitada a uma por hora.",
+                    "/incidents/" + row.get("id"));
     }
 }

@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, clearCsrf, request } from '../../lib/api';
 import { ops, mutate } from '../../lib/operations';
+import { AlertChannels, IntegrationTokens } from './Integrations';
 import {
   Button,
   date,
+  deliveryNames,
   ErrorNotice,
   Feedback,
   Heading,
@@ -207,6 +209,8 @@ export function Settings({
       </Panel>
       {admin && (
         <>
+          <AlertChannels />
+          <IntegrationTokens />
           <StatusPageSettings />
           <DeliveryLog />
           <DemoControl />
@@ -450,7 +454,7 @@ function DeliveryLog() {
             {data.data?.map((d) => (
               <tr key={d.id}>
                 <td>{d.subject}</td>
-                <td>{d.status}</td>
+                <td>{deliveryNames[d.status] ?? d.status}</td>
                 <td>{d.attempts}</td>
                 <td>{date(d.createdAt)}</td>
               </tr>

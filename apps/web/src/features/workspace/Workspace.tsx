@@ -59,6 +59,11 @@ const eventNames: Record<string, string> = {
   INCIDENT_COMMENT: 'Comentário em incidente',
   INCIDENT_RESOLVE: 'Incidente resolvido',
   INCIDENT_POSTMORTEM: 'Revisão pós-incidente registrada',
+  ALERT_CHANNEL_CREATED: 'Canal de alerta adicionado',
+  ALERT_CHANNEL_REMOVED: 'Canal de alerta removido',
+  INTEGRATION_TOKEN_CREATED: 'Token de integração criado',
+  INTEGRATION_TOKEN_REVOKED: 'Token de integração revogado',
+  DEPLOY_REGISTERED: 'Deploy informado pelo CI',
   STATUS_PAGE_UPDATED: 'Página pública alterada',
 };
 

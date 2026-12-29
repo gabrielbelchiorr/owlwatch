@@ -1,5 +1,6 @@
 package dev.owlwatch.reporting.api;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.identity.infrastructure.SessionUser;
 import dev.owlwatch.monitoring.application.ServiceCatalog;
 import dev.owlwatch.reporting.application.CsvDocument;
@@ -61,7 +62,7 @@ public class ExportsController {
             @RequestParam(defaultValue = "") String status) {
         validateHours(hours);
         if (!Set.of("", "OPEN", "ACKNOWLEDGED", "RESOLVED").contains(status))
-            throw new IllegalArgumentException("Estado inválido.");
+            throw new RuleViolation("Estado inválido.");
         var end = clock.instant();
         var rows =
                 db.queryForList(
@@ -110,7 +111,6 @@ public class ExportsController {
     }
 
     private static void validateHours(int hours) {
-        if (hours < 1 || hours > 168)
-            throw new IllegalArgumentException("Período entre 1 e 168 horas.");
+        if (hours < 1 || hours > 168) throw new RuleViolation("Período entre 1 e 168 horas.");
     }
 }

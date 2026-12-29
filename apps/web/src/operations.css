@@ -233,7 +233,8 @@ td a {
 .op-chart details {
   margin-top: 16px;
 }
-.op-chart summary {
+.op-chart summary,
+.op-panel-body > details summary {
   cursor: pointer;
   color: var(--muted);
   font-size: 11px;
@@ -292,7 +293,8 @@ td a {
   color: var(--muted);
   font-size: 11px;
 }
-.op-secret {
+.op-secret,
+.op-snippet {
   display: block;
   overflow-wrap: anywhere;
   white-space: pre-wrap;

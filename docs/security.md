@@ -26,7 +26,7 @@ O principal salvo na sessão não carrega o hash bcrypt, e o `toString()` do pri
 
 Por padrão, HTTP/HTTPS só para host em allowlist exata. Com `MONITOR_PUBLIC_INTERNET=true` (opt-in do operador), qualquer nome DNS sintaticamente válido é aceito no cadastro, exceto `localhost` e sufixos internos (`.local`, `.internal`, `.lan`, `.home.arpa`, `.intranet`, `.corp`). As demais camadas não mudam: o nome continua tendo de resolver apenas para IPs públicos, e a conexão é fixada nesses IPs. Em ambos os modos: portas padrão, sem userinfo, fragmento, query, escapes ambíguos ou redirects. Hostnames e respostas DNS são validados; se qualquer endereço do conjunto é proibido, negar. IPv4/IPv6 privados, loopback, link-local, documentação, multicast, transição e endereços especiais da política são bloqueados, inclusive o IP virtual de plataforma Azure.
 
-HttpClient 5 recebe um resolver que devolve apenas os endereços previamente aprovados; não é feita uma segunda resolução livre pelo transporte. Preserva Host/SNI e validação TLS padrão. Não lê proxies do ambiente, não aceita cookies/headers do visitante, não segue redirects nem retry automático. Cada verificação tem client/conjunto de conexões próprios, corpo limitado a 32 KiB, limite de slots e cancelamento de tempo total.
+HttpClient 5 recebe um resolver que devolve apenas os endereços previamente aprovados; não é feita uma segunda resolução livre pelo transporte. Preserva Host/SNI e validação TLS padrão. Não lê proxies do ambiente, não aceita cookies/headers do visitante, não segue redirects nem retry automático. Cada verificação tem client/conjunto de conexões próprios, leitura do corpo limitada aos primeiros 32 KiB (o restante é descartado sem ser lido), limite de slots e cancelamento de tempo total.
 
 O único bypass para rede de laboratório é o alias `demo:checkout` mapeado a uma URL fixa configurada pelo operador. Não existe `allowPrivate` na API. O bypass é recusado em prod, inclusive com profiles prod+demo. Simulador em rede Docker interna, sem porta publicada e sem URLs recebidas do usuário.
 
@@ -53,3 +53,9 @@ Queries parametrizadas, DTOs e escaping React; sem HTML arbitrário de comentár
 CSV mantém autorização por tenant/recurso no servidor, consulta limitada, cutoff temporal e no-store. Texto potencialmente interpretável como fórmula é neutralizado; reduzir o período quando houver truncamento. O relatório individual continua autenticado e pode conter texto interno registrado por membros; não é um compartilhamento público automático.
 
 Durante indisponibilidade do banco, o filtro de autorização responde 503 e não entrega dados nem revoga a sessão por engano. Os endpoints públicos de health têm correspondência exata e GET/HEAD independentes desse filtro; o próprio Actuator avalia o banco no readiness. Testes de regressão e ensaio real documentados na validação de 04/11.
+
+## Canais de alerta e ingestão de deploys
+
+A URL de um webhook é uma credencial: fica cifrada com AES-256-GCM (finalidade autenticada, separada dos segredos MFA), não volta na API, não vai para logs e só ADMIN gerencia. O cadastro aceita apenas o formato exato dos webhooks do Discord e do Slack; não é um webhook genérico, então o recurso não cria um novo caminho de SSRF. Sem redirects, com tempo máximo de conexão e resposta. Menções em nomes de serviço são neutralizadas.
+
+Tokens `owl_…` têm 256 bits aleatórios e só o hash SHA-256 é guardado. Eles servem apenas para registrar deploys nos serviços da própria organização; não leem dados. A rota não usa a sessão, por isso dispensa CSRF, e aceita 60 chamadas por minuto por token. Um token vazado permite registrar deploys falsos: revogar em Equipe e segurança.

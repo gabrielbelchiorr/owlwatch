@@ -1,5 +1,6 @@
 package dev.owlwatch.monitoring.infrastructure;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.monitoring.domain.*;
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
@@ -20,6 +21,9 @@ import java.util.concurrent.*;
 
 @Component
 public class SafeHttpProbe {
+    /** Parte do corpo analisada; o conteúdo esperado precisa aparecer aqui. */
+    static final int BODY_LIMIT = 32 * 1024;
+
     private final EndpointPolicy policy;
     private final URI demoBase;
     private final ExecutorService io =
@@ -58,7 +62,7 @@ public class SafeHttpProbe {
 
     public void validate(String endpoint) {
         if (endpoint.equals("demo:checkout")) {
-            if (demoBase == null) throw new IllegalArgumentException("Simulador não habilitado.");
+            if (demoBase == null) throw new RuleViolation("Simulador não habilitado.");
         } else policy.validate(endpoint);
     }
 
@@ -93,7 +97,7 @@ public class SafeHttpProbe {
         var deadlineReached = new java.util.concurrent.atomic.AtomicBoolean(false);
         try {
             boolean demo = endpoint.equals("demo:checkout");
-            if (demo && demoBase == null) throw new IllegalArgumentException("Simulador.");
+            if (demo && demoBase == null) throw new RuleViolation("Simulador.");
             URI uri = demo ? demoBase.resolve("/probe") : policy.validate(endpoint);
             InetAddress[] addresses = InetAddress.getAllByName(uri.getHost());
             if (!demo) addresses = policy.approve(addresses);
@@ -162,7 +166,7 @@ public class SafeHttpProbe {
                                                 ? new byte[0]
                                                 : response.getEntity()
                                                         .getContent()
-                                                        .readNBytes(32769);
+                                                        .readNBytes(BODY_LIMIT + 1);
                                 long ms =
                                         TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
                                 Instant expires = null;
@@ -172,20 +176,22 @@ public class SafeHttpProbe {
                                         && ssl.getPeerCertificates()[0]
                                                 instanceof X509Certificate certificate)
                                     expires = certificate.getNotAfter().toInstant();
+                                boolean truncated = bytes.length > BODY_LIMIT;
+                                boolean found =
+                                        expectedContent.isEmpty()
+                                                || new String(bytes, StandardCharsets.UTF_8)
+                                                        .contains(expectedContent);
+                                // Página grande não é falha: basta não ler o resto. Sem descartar a
+                                // entidade, o cliente baixaria o corpo inteiro ao fechar.
+                                if (truncated) response.setEntity(null);
                                 String error =
                                         response.getCode() != expected
                                                 ? "HTTP_STATUS"
-                                                : bytes.length > 32768
-                                                        ? "BODY_LIMIT"
-                                                        : !expectedContent.isEmpty()
-                                                                        && !new String(
-                                                                                        bytes,
-                                                                                        StandardCharsets
-                                                                                                .UTF_8)
-                                                                                .contains(
-                                                                                        expectedContent)
-                                                                ? "CONTENT_MISMATCH"
-                                                                : null;
+                                                : found
+                                                        ? null
+                                                        : truncated
+                                                                ? "BODY_LIMIT"
+                                                                : "CONTENT_MISMATCH";
                                 return new ProbeResult(
                                         response.getCode(),
                                         ms,
@@ -225,7 +231,7 @@ public class SafeHttpProbe {
                                 "intermittent",
                                 "scenario",
                                 "burst")
-                        .contains(mode)) throw new IllegalArgumentException("Cenário inválido.");
+                        .contains(mode)) throw new RuleViolation("Cenário inválido.");
         // Controle de destino fixo; nenhuma URL ou header fornecido pelo visitante é usado.
         try {
             var client =
@@ -241,10 +247,10 @@ public class SafeHttpProbe {
             int status =
                     client.send(request, java.net.http.HttpResponse.BodyHandlers.discarding())
                             .statusCode();
-            if (status != 200) throw new IllegalArgumentException("Simulador indisponível.");
+            if (status != 200) throw new RuleViolation("Simulador indisponível.");
             return Map.of("mode", mode);
         } catch (Exception e) {
-            throw new IllegalArgumentException("Simulador indisponível.");
+            throw new RuleViolation("Simulador indisponível.");
         }
     }
 

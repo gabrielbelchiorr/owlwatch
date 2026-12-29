@@ -1,8 +1,9 @@
 package dev.owlwatch.identity.application;
 
+import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.audit.application.AuditService;
 import dev.owlwatch.identity.infrastructure.SessionUser;
-import org.springframework.beans.factory.annotation.Value;
+import dev.owlwatch.shared.security.SecretCipher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -19,7 +20,7 @@ import java.util.*;
 @Service
 public class MfaService {
     private final JdbcTemplate db;
-    private final byte[] key;
+    private final SecretCipher cipher;
     private final Clock clock;
     private final PasswordEncoder passwords;
     private final AuditService audit;
@@ -27,33 +28,23 @@ public class MfaService {
 
     public MfaService(
             JdbcTemplate db,
-            @Value("${OWLWATCH_MFA_KEY:}") String configured,
-            @Value("${OWLWATCH_MFA_KEY_FILE:}") String keyFile,
+            SecretCipher cipher,
             Clock clock,
             PasswordEncoder passwords,
             AuditService audit) {
         this.db = db;
+        this.cipher = cipher;
         this.clock = clock;
         this.passwords = passwords;
         this.audit = audit;
-        if (configured.isBlank() && !keyFile.isBlank())
-            try {
-                configured = java.nio.file.Files.readString(java.nio.file.Path.of(keyFile)).strip();
-            } catch (java.io.IOException e) {
-                throw new IllegalStateException("Arquivo de chave MFA indisponível.");
-            }
-        key = configured.isBlank() ? null : Base64.getDecoder().decode(configured);
-        if (key != null && key.length != 32)
-            throw new IllegalArgumentException("OWLWATCH_MFA_KEY deve conter 32 bytes em Base64.");
     }
 
     public boolean available() {
-        return key != null;
+        return cipher.available();
     }
 
     public static String hash(String text) {
-        if (text == null || text.length() > 128)
-            throw new IllegalArgumentException("Código inválido.");
+        if (text == null || text.length() > 128) throw new RuleViolation("Código inválido.");
         try {
             return HexFormat.of()
                     .formatHex(
@@ -81,20 +72,20 @@ public class MfaService {
     @Transactional
     public Object begin(SessionUser user, String password) {
         if (!available())
-            throw new IllegalArgumentException(
+            throw new RuleViolation(
                     "MFA precisa da chave de criptografia configurada pelo operador.");
         password(user.id(), password);
         if (Boolean.TRUE.equals(
                 db.queryForObject(
                         "select mfa_enabled from app_users where id=? for update",
                         Boolean.class,
-                        user.id()))) throw new IllegalArgumentException("MFA já está ativo.");
+                        user.id()))) throw new RuleViolation("MFA já está ativo.");
         byte[] secret = new byte[20];
         RANDOM.nextBytes(secret);
         String encoded = base32(secret);
         db.update(
                 "update app_users set mfa_secret=?,mfa_last_step=-1 where id=?",
-                encrypt(secret),
+                cipher.encrypt(secret, null),
                 user.id());
         return Map.of(
                 "secret",
@@ -114,7 +105,7 @@ public class MfaService {
                         "select mfa_secret,mfa_enabled from app_users where id=? for update",
                         user.id());
         if (Boolean.TRUE.equals(row.get("mfa_enabled")) || row.get("mfa_secret") == null)
-            throw new IllegalArgumentException("Inicie uma nova configuração.");
+            throw new RuleViolation("Inicie uma nova configuração.");
         long step =
                 matchingStep(
                         decrypt((String) row.get("mfa_secret")),
@@ -200,36 +191,10 @@ public class MfaService {
         }
     }
 
-    private String encrypt(byte[] secret) {
-        try {
-            byte[] nonce = new byte[12];
-            RANDOM.nextBytes(nonce);
-            var cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(
-                    Cipher.ENCRYPT_MODE,
-                    new SecretKeySpec(key, "AES"),
-                    new GCMParameterSpec(128, nonce));
-            return Base64.getEncoder()
-                    .encodeToString(
-                            ByteBuffer.allocate(12 + secret.length + 16)
-                                    .put(nonce)
-                                    .put(cipher.doFinal(secret))
-                                    .array());
-        } catch (Exception e) {
-            throw new IllegalStateException("Não foi possível proteger o segredo MFA.");
-        }
-    }
-
     private byte[] decrypt(String value) {
         try {
-            byte[] bytes = Base64.getDecoder().decode(value);
-            var cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(
-                    Cipher.DECRYPT_MODE,
-                    new SecretKeySpec(key, "AES"),
-                    new GCMParameterSpec(128, Arrays.copyOf(bytes, 12)));
-            return cipher.doFinal(bytes, 12, bytes.length - 12);
-        } catch (Exception e) {
+            return cipher.decrypt(value, null);
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
             throw new BadCredentialsException("Credenciais inválidas");
         }
     }

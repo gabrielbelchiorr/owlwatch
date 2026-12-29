@@ -1,5 +1,7 @@
 package dev.owlwatch.reporting.application;
 
+import dev.owlwatch.shared.RuleViolation;
+import dev.owlwatch.changes.application.ChangeLog;
 import dev.owlwatch.monitoring.application.ServiceCatalog;
 import dev.owlwatch.notifications.application.NotificationService;
 import dev.owlwatch.shared.persistence.Rows;
@@ -20,18 +22,21 @@ public class ReportingService {
     private final Clock clock;
     private final NotificationService notifications;
     private final TransactionTemplate tx;
+    private final ChangeLog changes;
 
     public ReportingService(
             JdbcTemplate db,
             ServiceCatalog catalog,
             Clock clock,
             NotificationService notifications,
-            TransactionTemplate tx) {
+            TransactionTemplate tx,
+            ChangeLog changes) {
         this.db = db;
         this.catalog = catalog;
         this.clock = clock;
         this.notifications = notifications;
         this.tx = tx;
+        this.changes = changes;
     }
 
     public Object dashboard(UUID org, int hours, String environment, String status) {
@@ -139,6 +144,7 @@ public class ReportingService {
         result.put("series", series(org, id, hours));
         result.put("slo", slo(org, id, ((Number) service.get("sloTarget")).doubleValue()));
         result.put("annotations", catalog.annotations(org, id));
+        result.put("deployments", changes.deploymentHealth(org, id));
         result.put("windows", catalog.windows(org, id));
         result.put(
                 "certificateExpiresAt",
@@ -207,9 +213,18 @@ public class ReportingService {
 
     @Scheduled(fixedDelay = 60000)
     public void sloAlerts() {
+        // Triagem em uma consulta sobre os últimos 30 minutos. Antes, cada minuto recalculava o SLO
+        // de
+        // sete dias (com percentis) de todos os serviços, inclusive os saudáveis.
+        Instant now = clock.instant();
         for (var row :
                 db.queryForList(
-                        "select id,organization_id,name,slo_target from monitored_services where enabled limit 1000")) {
+                        "select s.id,s.organization_id,s.name,s.slo_target from monitored_services s cross join lateral (select count(*) filter(where checked_at>=?) as n5,count(*) filter(where checked_at>=? and outcome<>'HEALTHY') as b5,count(*) filter(where checked_at>=?) as n30,count(*) filter(where checked_at>=? and outcome<>'HEALTHY') as b30 from check_results c where c.organization_id=s.organization_id and c.service_id=s.id and c.slo_eligible and c.checked_at>=?) w where s.enabled and ((w.n5>=5 and w.b5>14.4*(1-s.slo_target/100)*w.n5) or (w.n30>=5 and w.b30>6*(1-s.slo_target/100)*w.n30))",
+                        minutesBefore(now, 5),
+                        minutesBefore(now, 5),
+                        minutesBefore(now, 30),
+                        minutesBefore(now, 30),
+                        minutesBefore(now, 30))) {
             UUID org = (UUID) row.get("organization_id"), id = (UUID) row.get("id");
             var result = slo(org, id, ((Number) row.get("slo_target")).doubleValue());
             if (Boolean.TRUE.equals(result.get("sufficientData"))
@@ -230,6 +245,10 @@ public class ReportingService {
         }
     }
 
+    private static java.sql.Timestamp minutesBefore(Instant now, int minutes) {
+        return Rows.time(now.minusSeconds(minutes * 60L));
+    }
+
     private boolean over(Map<String, Object> map, String field, double threshold) {
         return map.get(field) instanceof Number n && n.doubleValue() > threshold;
     }
@@ -241,13 +260,13 @@ public class ReportingService {
     static final int RETENTION_MAX_BATCHES = 400;
 
     /**
-     * Retenção horária. Antes, um único DELETE de 5 mil linhas por hora não acompanhava 100 serviços
-     * a cada 30 s (cerca de 12 mil checagens por hora) e a tabela crescia sem limite.
+     * Retenção horária. Antes, um único DELETE de 5 mil linhas por hora não acompanhava 100
+     * serviços a cada 30 s (cerca de 12 mil checagens por hora) e a tabela crescia sem limite.
      *
      * <p>1) Consolida as últimas 26 horas completas (dados recentes) e todo o backlog anterior ao
      * corte de 7 dias, que é exatamente o que será removido. Histogramas fixos preservam a
-     * distribuição; um lote parcialmente removido nunca reduz um agregado (guarda {@code >=}).
-     * 2) Remove em lotes curtos, cada um em sua própria transação, para não segurar locks nem gerar
+     * distribuição; um lote parcialmente removido nunca reduz um agregado (guarda {@code >=}). 2)
+     * Remove em lotes curtos, cada um em sua própria transação, para não segurar locks nem gerar
      * uma transação gigante. 3) Limpa tabelas auxiliares.
      */
     @Scheduled(cron = "0 15 * * * *", zone = "UTC")
@@ -267,22 +286,22 @@ public class ReportingService {
                             RETENTION_BATCH);
             batches++;
         } while (deleted == RETENTION_BATCH && batches < RETENTION_MAX_BATCHES);
-        if (deleted == RETENTION_BATCH)
-            log.warn("retention_backlog_remaining batches={}", batches);
+        if (deleted == RETENTION_BATCH) log.warn("retention_backlog_remaining batches={}", batches);
         db.update("delete from hourly_metrics where hour<now()-interval '90 days'");
+        db.update("delete from channel_outbox where created_at<now()-interval '7 days'");
         db.update("delete from mail_outbox where created_at<now()-interval '7 days'");
         db.update("delete from identity_tokens where expires_at<now()-interval '1 day'");
         db.update("delete from notifications where created_at<now()-interval '90 days'");
     }
 
     /**
-     * Disponibilidade diária (UTC) de 30 ou 90 dias a partir dos agregados horários, que sobrevivem à
-     * retenção de 7 dias dos dados brutos. Conta checagens saudáveis, inclusive em manutenção; não é
-     * o SLO (que exclui amostras de manutenção) e a hora corrente entra só após a consolidação.
+     * Disponibilidade diária (UTC) de 30 ou 90 dias a partir dos agregados horários, que sobrevivem
+     * à retenção de 7 dias dos dados brutos. Conta checagens saudáveis, inclusive em manutenção;
+     * não é o SLO (que exclui amostras de manutenção) e a hora corrente entra só após a
+     * consolidação.
      */
     public Map<String, Object> availability(UUID org, UUID id, int days) {
-        if (days != 30 && days != 90)
-            throw new IllegalArgumentException("Período de 30 ou 90 dias.");
+        if (days != 30 && days != 90) throw new RuleViolation("Período de 30 ou 90 dias.");
         catalog.get(org, id);
         Instant from =
                 clock.instant()
@@ -296,8 +315,7 @@ public class ReportingService {
                         id,
                         Rows.time(from));
         long total = daily.stream().mapToLong(d -> ((Number) d.get("total")).longValue()).sum();
-        long healthy =
-                daily.stream().mapToLong(d -> ((Number) d.get("healthy")).longValue()).sum();
+        long healthy = daily.stream().mapToLong(d -> ((Number) d.get("healthy")).longValue()).sum();
         var result = new LinkedHashMap<String, Object>();
         result.put("days", days);
         result.put("from", from);
@@ -318,7 +336,6 @@ public class ReportingService {
     }
 
     private void validateHours(int hours) {
-        if (hours < 1 || hours > 168)
-            throw new IllegalArgumentException("Período entre 1 e 168 horas.");
+        if (hours < 1 || hours > 168) throw new RuleViolation("Período entre 1 e 168 horas.");
     }
 }

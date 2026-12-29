@@ -41,12 +41,12 @@ type Run = {
   baselineIncidents: Map<string, number>;
 };
 const demoInput: Omit<Service, 'id' | 'status' | 'lastCheckAt'> = {
-  name: 'Checkout · entrevista',
+  name: 'Checkout · demonstração',
   description: 'Alvo isolado para demonstração guiada.',
   endpoint: 'demo:checkout',
   environment: 'STAGING',
   ownerName: 'Laboratório',
-  tags: 'demo,interview',
+  tags: 'demo',
   criticality: 'HIGH',
   intervalSeconds: 5,
   timeoutMs: 2500,
@@ -91,7 +91,7 @@ export function DemoGuide({ admin }: { admin: boolean }) {
         matching.expectedContent === 'ok';
       if (matching && !valid)
         throw new Error(
-          'O serviço da entrevista foi alterado. Revise sua configuração em Serviços antes de iniciar.',
+          'O serviço da demonstração foi alterado. Revise sua configuração em Serviços antes de iniciar.',
         );
       const service = matching ?? (await ops.save(demoInput));
       const [beforeChecks, beforeIncidents] = await Promise.all([
@@ -123,7 +123,7 @@ export function DemoGuide({ admin }: { admin: boolean }) {
     <>
       <Heading
         title="Demonstração guiada"
-        description="Um roteiro de entrevista baseado nas checagens e nos incidentes reais do laboratório."
+        description="Um roteiro baseado nas checagens e nos incidentes reais do laboratório."
       />
       {config.isPending ? (
         <LoadingState />

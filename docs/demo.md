@@ -32,7 +32,7 @@ Nenhuma carga, caos ou monitoramento foi apontado para alvos de terceiros ou de 
 
 ## Roteiro guiado na interface
 
-Entre como ADMIN fictício no ambiente demo e abra **Demonstração guiada**. Iniciar cria ou reutiliza um monitor exclusivo chamado “Checkout · entrevista”, com intervalo de cinco segundos e limites conhecidos. Se o monitor foi editado, o roteiro pede revisão em Serviços e não o sobrescreve.
+Entre como ADMIN fictício no ambiente demo e abra **Demonstração guiada**. Iniciar cria ou reutiliza um monitor exclusivo chamado “Checkout · demonstração”, com intervalo de cinco segundos e limites conhecidos. Se o monitor foi editado, o roteiro pede revisão em Serviços e não o sobrescreve.
 
 O cenário dura cerca de dois minutos. As cinco etapas só são confirmadas depois de observar checagens e um incidente real: saudável, degradação, falha, incidente, recuperação. Clique em Investigar o serviço ou Abrir incidente para mostrar as evidências. Falha de conexão mantém um aviso; manutenção configurada continua valendo. Interromper solicita modo saudável e permite reiniciar o acompanhamento; aguarde as checagens antes de afirmar recuperação.
 
