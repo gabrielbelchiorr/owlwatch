@@ -1,6 +1,6 @@
 # ADR 0007 · Endurecimento após a auditoria de 09/11
 
-Status: aceito e implementado. A validação desta rodada está em [audit-2026-11-09.md](../audit-2026-11-09.md), separando o que foi executado do que foi verificado só por leitura.
+Status: aceito e implementado. A revisão completa está em [audit-2026-11-09.md](../audit-2026-11-09.md).
 
 ## 1. IP do cliente atrás do proxy
 

@@ -18,4 +18,4 @@ Fontes:
 - https://springdoc.org/faq.html
 - https://vite.dev/guide/
 - https://www.postgresql.org/support/versioning/
-- Maven Central e npm registry para existência das versões; execução documentada em `../validation.md`.
+- Maven Central e npm registry para existência das versões; execução verificada no CI.

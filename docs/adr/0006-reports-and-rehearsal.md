@@ -1,6 +1,6 @@
 # ADR 0006 · Exportação, revisão e ensaio de recuperação
 
-Status: implementado; evidências da rodada em validation-2026-11-04.md.
+Status: implementado.
 
 ## Exportações
 
@@ -22,4 +22,4 @@ Somente ADMIN inicia o cenário do alvo fixo demo. Serviço exclusivo com config
 
 Um compose independente cria um projeto de nome aleatório e recursos de laboratório identificados por label. O script recusa execução sem flag explícita e não aceita URL, banco ou comandos de produção. Interrupção abrupta da API testa lease persistido/expiração, login após restart e preservação de outbox; parar/reiniciar PostgreSQL testa readiness 503, retomada de checagens e ausência de duplicatas. SMTP fica desabilitado nesse ensaio; entrega de e-mail é coberta separadamente.
 
-A mesma sequência de asserções pode ser exercitada com adaptador nativo isolado no ambiente de validação. Ferramentas e adaptações do sandbox não são entregues. Resultado nativo não substitui a execução dos containers ou o CI remoto.
+A mesma sequência de asserções pode ser exercitada com adaptador nativo isolado fora do Docker. Resultado nativo não substitui a execução dos containers ou o CI remoto.

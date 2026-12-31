@@ -1,6 +1,6 @@
 # Roadmap e critérios de conclusão
 
-A autorização para os recursos avançados ampliou o desenvolvimento além da fundação. Os módulos operacionais estão implementados localmente; os critérios que dependem da infraestrutura final continuam separados.
+Os módulos operacionais estão implementados; os critérios que dependem da infraestrutura final continuam separados.
 
 | Fase | Incremento implementado | Critério objetivo | Pendência |
 | --- | --- | --- | --- |
@@ -11,7 +11,7 @@ A autorização para os recursos avançados ampliou o desenvolvimento além da f
 | 5 · Qualidade e operação | MFA, recuperação, convites, revogação, testes, Prometheus/Grafana, retenção e backup | Regressões aprovadas; MFA sem bypass; coleta UP; dez painéis provisionados; dump restaurado | Segurança independente, carga sustentada e operação cloud |
 | 6 · Portfólio | Cenário reproduzível, demonstração guiada, roteiro e página pública opt-in | Recrutador acessa demo read-only; repo reproduzível; vídeo demonstra evidência e limites | Aprovar hosting/custo, publicar e gravar |
 
-A matriz por recurso está em [feature-matrix.md](feature-matrix.md); resultados executados em [validation.md](validation.md). Implementação local não significa publicação nem auditoria de produção.
+A matriz por recurso está em [feature-matrix.md](feature-matrix.md); resultados dos testes, nas [execuções do CI](https://github.com/gabrielbelchiorr/owlwatch/actions/workflows/ci.yml). Implementação local não significa publicação nem auditoria de produção.
 
 ## Próximas tarefas priorizadas
 

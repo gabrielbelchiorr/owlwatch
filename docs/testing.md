@@ -11,7 +11,7 @@ Não substituir PostgreSQL por H2: constraints, locks, timestamps e percentis pr
 | Web | Vitest/Testing Library: formulários, cliente HTTP/CSRF/erro, regressão de logout | Cobertura de componentes operacionais deve crescer conforme alterações |
 | E2E desktop/mobile | Cadastro/login/auditoria/logout; monitor → falha → incidente → ACK → recuperação/timeline; SSE, e-mail Mailpit, MFA e visitante read-only | Parte da configuração usa API; não testa todos os formulários por UI |
 | Simulador Python | HTTP loopback: transições/recuperação, 32 chamadas locais por burst e controle arbitrário negado | Porta efêmera, sem destinos externos |
-| Operação | Scripts de backup/restore, smoke de leitura local, regras Prometheus e provisionamento Grafana | Resultado real e adaptações em validation.md; não é teste de capacidade |
+| Operação | Scripts de backup/restore, smoke de leitura local, regras Prometheus e provisionamento Grafana | Não é teste de capacidade |
 
 ## Comandos
 
@@ -70,7 +70,7 @@ Simulador: `python3 -m unittest discover -s demo -p 'test_*.py' -v`. Os três te
 
 ## Rodada de relatórios e acessibilidade
 
-Resultado atual em [validation-2026-11-04.md](validation-2026-11-04.md). Além dos cenários anteriores, Playwright cobre os formulários operacionais com API real, axe em seis rotas e editor, impressão e demonstração guiada. `globalSetup` cria uma conta fictícia compartilhada pelos testes de formulários; MFA é desabilitado com código de recuperação no fim de cada fluxo. Não apontar a suíte para produção.
+Além dos cenários anteriores, Playwright cobre os formulários operacionais com API real, axe em seis rotas e editor, impressão e demonstração guiada. `globalSetup` cria uma conta fictícia compartilhada pelos testes de formulários; MFA é desabilitado com código de recuperação no fim de cada fluxo. Não apontar a suíte para produção.
 
 O conjunto completo requer uma instância de API de laboratório recém-iniciada: os cadastros também passam pelo limitador real. Para repetir a suíte após falhas de cadastro, reiniciar a API isolada; não desabilitar o controle do produto. Relatórios JSON/HTML ficam em test-results/playwright-report. Novos testes de componentes usam respostas simuladas e não são apresentados como E2E.
 

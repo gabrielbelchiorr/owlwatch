@@ -1,6 +1,6 @@
 # Matriz de recursos · incremento operacional
 
-Os recursos abaixo foram implementados no código. O estado de execução no ambiente desta entrega fica em `validation.md`; dependências externas e limites continuam explícitos.
+Os recursos abaixo foram implementados no código. A execução dos testes fica registrada no CI; dependências externas e limites continuam explícitos.
 
 | Grupo | Entregue | Limite importante |
 | --- | --- | --- |
@@ -38,15 +38,13 @@ Fora do escopo desta versão: redes internas arbitrárias, monitoramento autenti
 | Acessibilidade | Foco de SPA/formulário, menu mobile, regiões/tabelas e gráfico | Axe e teclado passaram nos estados testados; leitor de tela/iOS reais pendentes |
 | Recuperação operacional | API abruptamente encerrada, lease, outbox e banco interrompido | Roteiro passou nativamente no PostgreSQL 17.11; Docker/CI preparados |
 
-Evidências atuais: [validation-2026-11-04.md](validation-2026-11-04.md).
-
 
 ## Incrementos de 09/11 (auditoria)
 
 | Recurso | Implementação | Verificação/limite |
 | --- | --- | --- |
-| Rate limit atrás do proxy | RemoteIpValve nativo + nginx sobrescrevendo XFF | IT com servidor real (`ForwardedClientAddressIT`); a rodar no ambiente com Maven |
-| Limite por conta | 10 falhas/15 min, senha e TOTP | Unit + IT; harness JDK executado (59 verificações); bloqueio de 15 min é um trade-off aceito |
+| Rate limit atrás do proxy | RemoteIpValve nativo + nginx sobrescrevendo XFF | IT com servidor real (`ForwardedClientAddressIT`) |
+| Limite por conta | 10 falhas/15 min, senha e TOTP | Unit + IT; bloqueio de 15 min é um trade-off aceito |
 | Falso positivo interno | Release do lease para PROBE_CAPACITY/CANCELLED; desligamento gracioso | Unit (Mockito) + IT; métrica e alerta INTERNAL_DISCARDED |
 | Detecção alternada | `degraded` = não saudáveis consecutivos | IT `ReliabilityIT` |
 | Incidentes | Manual, reabertura em até 30 min, nomes na timeline | IT; SQL validado em PostgreSQL 16 local |
@@ -54,4 +52,4 @@ Evidências atuais: [validation-2026-11-04.md](validation-2026-11-04.md).
 | Convite sem conta e verificação pelo link | `/access/invite`, `/access/verify` | IT + testes de componente |
 | Retenção | Lotes de 5 mil em transações curtas, índice `checked_at` (V4) | 30 mil linhas removidas em 6 lotes no PostgreSQL local; IT com 10.123 linhas |
 | SSE | Aviso após commit, só para a organização afetada, keep-alive | IT `eventStreamNotifiesOnlyTheOrganizationThatChanged` (isolamento por organização) |
-| Internet pública | Opt-in `MONITOR_PUBLIC_INTERNET` | Unit + harness; exige egress filtrado antes de ativar em produção |
+| Internet pública | Opt-in `MONITOR_PUBLIC_INTERNET` | Unit; exige egress filtrado antes de ativar em produção |
