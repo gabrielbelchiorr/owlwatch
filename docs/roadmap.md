@@ -1,6 +1,6 @@
 # Roadmap e critérios de conclusão
 
-A autorização para os recursos avançados ampliou o desenvolvimento além da fundação. Os módulos operacionais estão implementados localmente; os critérios que dependem da infraestrutura final continuam separados.
+Os módulos operacionais estão implementados; os critérios que dependem da infraestrutura final continuam separados.
 
 | Fase | Incremento implementado | Critério objetivo | Pendência |
 | --- | --- | --- | --- |

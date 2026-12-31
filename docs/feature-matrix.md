@@ -43,8 +43,8 @@ Fora do escopo desta versão: redes internas arbitrárias, monitoramento autenti
 
 | Recurso | Implementação | Verificação/limite |
 | --- | --- | --- |
-| Rate limit atrás do proxy | RemoteIpValve nativo + nginx sobrescrevendo XFF | IT com servidor real (`ForwardedClientAddressIT`); a rodar no ambiente com Maven |
-| Limite por conta | 10 falhas/15 min, senha e TOTP | Unit + IT; harness JDK executado (59 verificações); bloqueio de 15 min é um trade-off aceito |
+| Rate limit atrás do proxy | RemoteIpValve nativo + nginx sobrescrevendo XFF | IT com servidor real (`ForwardedClientAddressIT`) |
+| Limite por conta | 10 falhas/15 min, senha e TOTP | Unit + IT; bloqueio de 15 min é um trade-off aceito |
 | Falso positivo interno | Release do lease para PROBE_CAPACITY/CANCELLED; desligamento gracioso | Unit (Mockito) + IT; métrica e alerta INTERNAL_DISCARDED |
 | Detecção alternada | `degraded` = não saudáveis consecutivos | IT `ReliabilityIT` |
 | Incidentes | Manual, reabertura em até 30 min, nomes na timeline | IT; SQL validado em PostgreSQL 16 local |
@@ -52,4 +52,4 @@ Fora do escopo desta versão: redes internas arbitrárias, monitoramento autenti
 | Convite sem conta e verificação pelo link | `/access/invite`, `/access/verify` | IT + testes de componente |
 | Retenção | Lotes de 5 mil em transações curtas, índice `checked_at` (V4) | 30 mil linhas removidas em 6 lotes no PostgreSQL local; IT com 10.123 linhas |
 | SSE | Aviso após commit, só para a organização afetada, keep-alive | IT `eventStreamNotifiesOnlyTheOrganizationThatChanged` (isolamento por organização) |
-| Internet pública | Opt-in `MONITOR_PUBLIC_INTERNET` | Unit + harness; exige egress filtrado antes de ativar em produção |
+| Internet pública | Opt-in `MONITOR_PUBLIC_INTERNET` | Unit; exige egress filtrado antes de ativar em produção |

@@ -37,7 +37,7 @@ O envio sai do servidor para `discord.com`, `discordapp.com` ou `hooks.slack.com
 
 ## Critérios antes de deploy
 
-1. Repositório e revisão de diff aprovados por Gabriel; pipeline remoto observado.
+1. Revisão do diff concluída e pipeline remoto aprovado.
 2. Hospedagem/domínio/custos aprovados e backup do banco anterior, se existir.
 3. HTTPS, cookies Secure, trusted proxy, SMTP e egress comprovados.
 4. Usuário de banco runtime com privilégio mínimo, credencial de migração separada e limites de recursos.
