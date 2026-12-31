@@ -95,6 +95,8 @@ owlwatch:
   # Opt-in: aceita qualquer nome DNS público no cadastro. Cada checagem ainda exige IPs públicos
   # após a resolução e conecta somente a eles (ver docs/adr/0007).
   monitor-public-internet: ${MONITOR_PUBLIC_INTERNET:false}
+  # Pausa a abertura de incidentes enquanto a internet do próprio servidor está fora.
+  connectivity-check: ${CONNECTIVITY_CHECK:true}
   demo-base-url: ${DEMO_BASE_URL:}
   engine-enabled: ${ENGINE_ENABLED:true}
   mail-enabled: ${MAIL_ENABLED:false}

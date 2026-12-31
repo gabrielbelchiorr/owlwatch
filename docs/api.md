@@ -23,6 +23,11 @@ Base `/api/v1`. Sessão HttpOnly com cookie `OWLWATCH_SESSION`, mesma origem e C
 | `POST /services`, `PUT /services/{id}` | ADMIN/OPERATOR; payload do catálogo |
 | `POST /services/{id}/enabled` | ADMIN/OPERATOR; `{enabled}`; invalida lease |
 | `DELETE /services/{id}` | ADMIN; 204; remove checagens, incidentes, janelas e anotações; mantém a auditoria |
+| `POST /services/{id}/check` | ADMIN/OPERATOR; antecipa a próxima checagem (202); não se aplica a heartbeat |
+| `GET /services/{id}/heartbeat` | ADMIN/OPERATOR; token do endereço de sinal |
+| `GET\|POST /ping/{token}`, `/ping/{token}/fail` | Público, sem CSRF; sinal de sucesso ou de falha da tarefa; 30/min por token |
+| `POST /tools/check` | Autenticado; verificação avulsa `{target,expectedStatus,expectedContent,contentMode}`; nada é gravado; 20/min por usuário |
+| `GET /tools/domain?host=` | Autenticado; vencimento do domínio por RDAP; 404 se a extensão não publicar |
 | `GET /services/pulse` | Últimas 32 checagens de cada serviço (até 24 h), da mais antiga à mais nova |
 | `GET /services/{id}/checks?hours=24&page=0` | Até 100 resultados por página, período 1–168 h |
 | `GET/POST /services/{id}/windows`, `DELETE /services/{id}/windows/{window}` | Consulta ou agendamento/cancelamento, escrita ADMIN/OPERATOR |
@@ -49,7 +54,9 @@ Base `/api/v1`. Sessão HttpOnly com cookie `OWLWATCH_SESSION`, mesma origem e C
 | `POST /demo/scenario` | ADMIN, somente demo; `{mode}` de catálogo fixo |
 | `GET /audit?page=0&size=20` | ADMIN do tenant; paginação até 100 |
 
-Catálogo de serviço: `name`, `description`, `endpoint`, `environment` (PRODUCTION/STAGING/DEVELOPMENT), `ownerName`, `tags`, `criticality` (LOW/MEDIUM/HIGH), `intervalSeconds`, `timeoutMs`, `latencyThresholdMs`, `expectedStatus`, `expectedContent`, `runbook`, `sloTarget`, `enabled`, `publicVisible`.
+Catálogo de serviço: `name`, `description`, `endpoint`, `environment` (PRODUCTION/STAGING/DEVELOPMENT), `ownerName`, `tags`, `criticality` (LOW/MEDIUM/HIGH), `intervalSeconds`, `timeoutMs`, `latencyThresholdMs`, `expectedStatus`, `expectedContent`, `runbook`, `sloTarget`, `enabled`, `publicVisible` e, opcionais, `contentMode` (CONTAINS/ABSENT), `failureThreshold` (1–10, padrão 3) e `graceSeconds` (só heartbeat, padrão 300).
+
+`endpoint` define o tipo do monitor: `http(s)://…`, `tcp://host:porta`, `dns://host/TIPO` (A, AAAA, CNAME, MX, NS, TXT) ou `heartbeat`. As checagens trazem `dnsMs`, `connectMs`, `tlsMs` e `firstByteMs`; o incidente traz `evidence`.
 
 Ações de incidente: ACKNOWLEDGE, ASSIGN, COMMENT, RESOLVE, POSTMORTEM. Incidentes têm `source` (AUTOMATIC/MANUAL) e `reopenedCount`. Os manuais não são resolvidos por checagens saudáveis. Os automáticos reabrem se o serviço voltar a falhar até 30 minutos depois da recuperação e ainda não houver revisão. O detalhe inclui `assignedName` e `actorName` em cada evento. Janela: `{kind:MAINTENANCE|SILENCE,startsAt,endsAt,reason}` com timestamps ISO-8601. Anotações: DEPLOY, CHANGE, NOTE.
 

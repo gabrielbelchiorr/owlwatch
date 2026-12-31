@@ -4,7 +4,9 @@ Os recursos abaixo foram implementados no código. A execução dos testes fica 
 
 | Grupo | Entregue | Limite importante |
 | --- | --- | --- |
-| Monitoramento | HTTP/HTTPS, status/conteúdo esperado, latência, timeout, certificado, pausa, histórico | Endpoints públicos aprovados, portas padrão, sem query/headers arbitrários/credenciais de terceiros |
+| Monitoramento | HTTP/HTTPS, porta TCP, DNS e heartbeat; conteúdo presente ou ausente, latência por etapa, certificado, domínio, pausa, verificação sob demanda | Só destinos públicos, sem headers arbitrários nem credenciais de terceiros; sem ICMP e de uma única região |
+| Verificação avulsa | Qualquer endereço permitido, sem cadastro, com tempos, resposta e vencimentos | Sai do servidor do Owlwatch; 20/min por usuário |
+| Queda da própria internet | Falhas de rede são descartadas enquanto o servidor está sem conexão | Só atua se 1.1.1.1 ou 8.8.8.8 já responderam antes |
 | SSRF | URI estrita, allowlist, bloqueio IPv4/IPv6 especiais, DNS fixado no transporte e redirects desativados | Política conservadora; firewall de egress da hospedagem e revisão independente antes de publicação |
 | Concorrência | Claim SKIP LOCKED, lease com token, limite 8, execução única e descarte após edição/pausa | Uma instância de sessão no MVP; lease não cancela instantaneamente um socket antigo |
 | Dashboard | Filtros, p50/p95, séries com gaps, tabela acessível, cobertura estimada, stale/overdue | Cobertura é estimativa; alterações de intervalo/pausas afetam o denominador |

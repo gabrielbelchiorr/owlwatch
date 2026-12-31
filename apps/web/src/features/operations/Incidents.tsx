@@ -198,6 +198,15 @@ export function IncidentDetail({ canEdit }: { canEdit: boolean }) {
           </p>
         </Panel>
       </div>
+      {incident.evidence && (
+        <Panel title="O que foi observado na falha">
+          <pre className="op-snippet">{incident.evidence}</pre>
+          <p className="op-footnote">
+            Resposta recebida no momento da abertura, guardada como prova. Cookies e outros
+            cabeçalhos sensíveis ficam de fora.
+          </p>
+        </Panel>
+      )}
       {!!incident.recentChanges?.length && (
         <Panel title="Mudanças antes do incidente">
           <p className="op-footnote">

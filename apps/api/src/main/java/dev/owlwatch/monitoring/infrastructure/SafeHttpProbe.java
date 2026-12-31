@@ -120,11 +120,7 @@ public class SafeHttpProbe {
                                     : endpoint.startsWith("dns:")
                                             ? dns(endpoint, timeout, threshold, content, absent)
                                             : execute(
-                                                    endpoint,
-                                                    timeout,
-                                                    threshold,
-                                                    expected,
-                                                    content,
+                                                    endpoint, timeout, threshold, expected, content,
                                                     absent));
         } catch (RejectedExecutionException error) {
             return ProbeResult.failure("PROBE_CAPACITY");
@@ -177,7 +173,7 @@ public class SafeHttpProbe {
             String answer = String.join("\n", records);
             String error =
                     records.isEmpty()
-                            ? "DNS_ERROR"
+                            ? "NO_RECORD"
                             : expected.isEmpty() || answer.contains(expected) != absent
                                     ? null
                                     : absent ? "CONTENT_FORBIDDEN" : "CONTENT_MISMATCH";
@@ -312,8 +308,7 @@ public class SafeHttpProbe {
                             .setTlsSocketStrategy((socket, target, port, attachment, context) -> {
                                 marks.connect = millis(clock[0]);
                                 long handshake = System.nanoTime();
-                                var secure =
-                                        tls.upgrade(socket, target, port, attachment, context);
+                                var secure = tls.upgrade(socket, target, port, attachment, context);
                                 marks.tls = millis(handshake);
                                 return secure;
                             })

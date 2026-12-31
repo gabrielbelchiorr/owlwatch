@@ -24,13 +24,19 @@ O principal salvo na sessão não carrega o hash bcrypt, e o `toString()` do pri
 
 ## Destinos e SSRF
 
-Por padrão, HTTP/HTTPS só para host em allowlist exata. Com `MONITOR_PUBLIC_INTERNET=true` (opt-in do operador), qualquer nome DNS sintaticamente válido é aceito no cadastro, exceto `localhost` e sufixos internos (`.local`, `.internal`, `.lan`, `.home.arpa`, `.intranet`, `.corp`). As demais camadas não mudam: o nome continua tendo de resolver apenas para IPs públicos, e a conexão é fixada nesses IPs. Em ambos os modos: portas padrão, sem userinfo, fragmento, query, escapes ambíguos ou redirects. Hostnames e respostas DNS são validados; se qualquer endereço do conjunto é proibido, negar. IPv4/IPv6 privados, loopback, link-local, documentação, multicast, transição e endereços especiais da política são bloqueados, inclusive o IP virtual de plataforma Azure.
+Por padrão, HTTP/HTTPS só para host em allowlist exata. Com `MONITOR_PUBLIC_INTERNET=true` (opt-in do operador), qualquer nome DNS sintaticamente válido é aceito no cadastro, exceto `localhost` e sufixos internos (`.local`, `.internal`, `.lan`, `.home.arpa`, `.intranet`, `.corp`). As demais camadas não mudam: o nome continua tendo de resolver apenas para IPs públicos, e a conexão é fixada nesses IPs. Em ambos os modos: sem userinfo, fragmento, escapes ambíguos ou redirects. Portas e query strings são aceitas desde a [ADR 0009](adr/0009-monitor-types.md), porque a barreira é o IP público fixado, que vale igualmente para HTTP e TCP. Hostnames e respostas DNS são validados; se qualquer endereço do conjunto é proibido, negar. IPv4/IPv6 privados, loopback, link-local, documentação, multicast, transição e endereços especiais da política são bloqueados, inclusive o IP virtual de plataforma Azure.
 
 HttpClient 5 recebe um resolver que devolve apenas os endereços previamente aprovados; não é feita uma segunda resolução livre pelo transporte. Preserva Host/SNI e validação TLS padrão. Não lê proxies do ambiente, não aceita cookies/headers do visitante, não segue redirects nem retry automático. Cada verificação tem client/conjunto de conexões próprios, leitura do corpo limitada aos primeiros 32 KiB (o restante é descartado sem ser lido), limite de slots e cancelamento de tempo total.
 
 O único bypass para rede de laboratório é o alias `demo:checkout` mapeado a uma URL fixa configurada pelo operador. Não existe `allowPrivate` na API. O bypass é recusado em prod, inclusive com profiles prod+demo. Simulador em rede Docker interna, sem porta publicada e sem URLs recebidas do usuário.
 
 Referência: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
+
+## Sinais de tarefas e verificação avulsa
+
+O endereço de sinal (`/ping/{token}`, 256 bits aleatórios) dispensa sessão e CSRF e só registra o sinal daquele monitor. O token fica em texto no banco para poder ser exibido de novo a ADMIN e OPERATOR; ele não aparece nas demais respostas. Se vazar, exclua o monitor e crie outro.
+
+A verificação avulsa exige sessão, passa pela mesma política de destinos do cadastro, aceita 20 chamadas por minuto por usuário e não grava nada. A resposta exibida traz só cabeçalhos de uma lista fixa e o início do corpo, como texto.
 
 ## Controles complementares
 

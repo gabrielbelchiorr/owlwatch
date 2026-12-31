@@ -96,12 +96,7 @@ public class IncidentService {
                 db.update(
                         "update incidents set status='RESOLVED',resolved_at=now(),resolution_note='Recuperação automática confirmada pelas checagens.' where id=?",
                         id);
-                event(
-                        org,
-                        id,
-                        null,
-                        "RECOVERED",
-                        "Recuperação confirmada pelas checagens.");
+                event(org, id, null, "RECOVERED", "Recuperação confirmada pelas checagens.");
                 notifications.publish(
                         org,
                         service,

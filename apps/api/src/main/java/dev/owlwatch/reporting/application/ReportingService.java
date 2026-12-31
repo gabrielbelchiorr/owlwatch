@@ -3,6 +3,7 @@ package dev.owlwatch.reporting.application;
 import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.changes.application.ChangeLog;
 import dev.owlwatch.monitoring.application.ServiceCatalog;
+import dev.owlwatch.monitoring.infrastructure.Connectivity;
 import dev.owlwatch.notifications.application.NotificationService;
 import dev.owlwatch.shared.persistence.Rows;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -23,6 +24,7 @@ public class ReportingService {
     private final NotificationService notifications;
     private final TransactionTemplate tx;
     private final ChangeLog changes;
+    private final Connectivity connectivity;
 
     public ReportingService(
             JdbcTemplate db,
@@ -30,13 +32,15 @@ public class ReportingService {
             Clock clock,
             NotificationService notifications,
             TransactionTemplate tx,
-            ChangeLog changes) {
+            ChangeLog changes,
+            Connectivity connectivity) {
         this.db = db;
         this.catalog = catalog;
         this.clock = clock;
         this.notifications = notifications;
         this.tx = tx;
         this.changes = changes;
+        this.connectivity = connectivity;
     }
 
     public Object dashboard(UUID org, int hours, String environment, String status) {
@@ -73,13 +77,14 @@ public class ReportingService {
                                 since(hours),
                                 subset)
                         .getFirst());
-        result.put(
-                "engine",
+        var engine =
                 db.query(
                                 "select count(*) filter(where enabled and next_check_at<now()-interval '30 seconds' and not (endpoint='heartbeat' and last_check_at is null)) as overdue,count(*) filter(where enabled and (last_check_at is null or last_check_at<now()-make_interval(secs=>interval_seconds*3)) and not (endpoint='heartbeat' and last_check_at is null)) as stale from monitored_services where organization_id=?",
                                 Rows.MAP,
                                 org)
-                        .getFirst());
+                        .getFirst();
+        engine.put("offline", connectivity.offline());
+        result.put("engine", engine);
         result.put(
                 "timeline",
                 db.query(

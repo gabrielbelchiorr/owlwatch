@@ -73,7 +73,10 @@ class OperationsIT extends DatabaseTestSupport {
                 "Check logs",
                 99,
                 true,
-                true, null, null, null);
+                true,
+                null,
+                null,
+                null);
     }
 
     private CheckCoordinator.Task task() {
@@ -334,8 +337,7 @@ class OperationsIT extends DatabaseTestSupport {
     @Autowired dev.owlwatch.reporting.infrastructure.EventStream stream;
 
     private static String waitFor(
-            org.springframework.test.web.servlet.MvcResult result, String text)
-            throws Exception {
+            org.springframework.test.web.servlet.MvcResult result, String text) throws Exception {
         long deadline = System.currentTimeMillis() + 8000;
         String body = result.getResponse().getContentAsString();
         while (!body.contains(text) && System.currentTimeMillis() < deadline) {

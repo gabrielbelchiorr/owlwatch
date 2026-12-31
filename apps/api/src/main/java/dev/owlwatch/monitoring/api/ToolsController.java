@@ -36,7 +36,8 @@ public class ToolsController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         String target = normalize(input.target());
         probe.validate(target);
-        int expected = input.expectedStatus() == null ? SafeHttpProbe.ANY_SUCCESS : input.expectedStatus();
+        int expected =
+                input.expectedStatus() == null ? SafeHttpProbe.ANY_SUCCESS : input.expectedStatus();
         String content = input.expectedContent() == null ? "" : input.expectedContent().strip();
         ProbeResult result =
                 probe.check(
@@ -77,9 +78,10 @@ public class ToolsController {
         try {
             var uri = URI.create(text);
             if (uri.getHost() != null)
-                text = text.replaceFirst(
-                        java.util.regex.Pattern.quote(uri.getHost()),
-                        uri.getHost().toLowerCase(Locale.ROOT));
+                text =
+                        text.replaceFirst(
+                                java.util.regex.Pattern.quote(uri.getHost()),
+                                uri.getHost().toLowerCase(Locale.ROOT));
         } catch (IllegalArgumentException invalid) {
             // A política devolve a mensagem adequada.
         }

@@ -11,7 +11,9 @@ import java.net.URI;
 import java.time.*;
 import java.util.*;
 
-/** Consulta uma vez por dia o vencimento do domínio dos sites monitorados e avisa com antecedência. */
+/**
+ * Consulta uma vez por dia o vencimento do domínio dos sites monitorados e avisa com antecedência.
+ */
 @Component
 public class DomainWatch {
     static final List<Integer> WARNING_DAYS = List.of(1, 7, 14, 30);

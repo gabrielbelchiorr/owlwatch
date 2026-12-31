@@ -23,8 +23,10 @@ public class MonitoringEngine {
     private final Semaphore permits = new Semaphore(CONCURRENCY);
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private volatile long lastTick = System.currentTimeMillis();
+
     /** Não reivindica novas checagens (desligamento em andamento). */
     private volatile boolean draining;
+
     /** Checagens foram interrompidas: seus resultados não descrevem o serviço. */
     private volatile boolean aborting;
 
@@ -124,9 +126,9 @@ public class MonitoringEngine {
     }
 
     /**
-     * Desligamento gracioso: para de reivindicar, espera as checagens em andamento (o timeout máximo
-     * é 10 s) e só então interrompe. Checagens interrompidas são descartadas, não gravadas como
-     * falha. Este bean é destruído antes do {@link SafeHttpProbe}, do qual depende.
+     * Desligamento gracioso: para de reivindicar, espera as checagens em andamento (o timeout
+     * máximo é 10 s) e só então interrompe. Checagens interrompidas são descartadas, não gravadas
+     * como falha. Este bean é destruído antes do {@link SafeHttpProbe}, do qual depende.
      */
     @jakarta.annotation.PreDestroy
     void close() {

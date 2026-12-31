@@ -8,8 +8,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.*;
 
 /**
- * Sinal de vida de tarefas agendadas. Aceita GET e POST para caber em qualquer cron
- * ({@code curl URL}); o token na URL é a única credencial e só permite enviar o sinal.
+ * Sinal de vida de tarefas agendadas. Aceita GET e POST para caber em qualquer cron ({@code curl
+ * URL}); o token na URL é a única credencial e só permite enviar o sinal.
  */
 @RestController
 @RequestMapping("/api/v1/ping/{token:[A-Za-z0-9_-]{43}}")

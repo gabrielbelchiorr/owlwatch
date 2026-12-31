@@ -126,12 +126,11 @@ class EndpointPolicyTest {
     @Test
     void publicInternetModeStillRequiresEveryResolvedAddressToBePublic() throws Exception {
         assertThatIllegalArgumentException()
-                .isThrownBy(
-                        () ->
-                                open.approve(
-                                        new InetAddress[] {
-                                            InetAddress.getByName("93.184.216.34"),
-                                            InetAddress.getByName("10.0.0.5")
-                                        }));
+                .isThrownBy(() ->
+                        open.approve(
+                                new InetAddress[] {
+                                    InetAddress.getByName("93.184.216.34"),
+                                    InetAddress.getByName("10.0.0.5")
+                                }));
     }
 }

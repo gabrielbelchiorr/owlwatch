@@ -60,9 +60,25 @@ class MonitorTypesIT extends DatabaseTestSupport {
                                 user,
                                 null,
                                 new ServiceCatalog.ServiceInput(
-                                        "Backup", "", endpoint, "PRODUCTION", "", "", "HIGH",
-                                        interval, 2000, 500, 200, "", "", 99, true, false, null,
-                                        threshold, 60))
+                                        "Backup",
+                                        "",
+                                        endpoint,
+                                        "PRODUCTION",
+                                        "",
+                                        "",
+                                        "HIGH",
+                                        interval,
+                                        2000,
+                                        500,
+                                        200,
+                                        "",
+                                        "",
+                                        99,
+                                        true,
+                                        false,
+                                        null,
+                                        threshold,
+                                        60))
                         .get("id");
     }
 
@@ -92,11 +108,12 @@ class MonitorTypesIT extends DatabaseTestSupport {
     }
 
     @Test
-    void heartbeatWaitsForTheFirstSignalThenOpensOnSilenceAndClosesOnTheNextOne()
-            throws Exception {
+    void heartbeatWaitsForTheFirstSignalThenOpensOnSilenceAndClosesOnTheNextOne() throws Exception {
         UUID id = monitor("heartbeat", 86400, null);
         String token = (String) catalog.heartbeat(user.organizationId(), id).get("token");
-        db.update("update monitored_services set next_check_at=now()-interval '1 day' where id=?", id);
+        db.update(
+                "update monitored_services set next_check_at=now()-interval '1 day' where id=?",
+                id);
         assertThat(claim(id)).as("nunca sinalizou: ainda sendo configurado").isEmpty();
 
         mvc.perform(get("/api/v1/ping/" + token)).andExpect(status().isOk());
@@ -176,8 +193,7 @@ class MonitorTypesIT extends DatabaseTestSupport {
                 .thenReturn(
                         Optional.of(
                                 new DomainRegistry.Registration(
-                                        "example.com",
-                                        Instant.now().plus(Duration.ofDays(10)))));
+                                        "example.com", Instant.now().plus(Duration.ofDays(10)))));
         domains.refresh();
         domains.refresh();
         assertThat(catalog.get(user.organizationId(), id).get("domainName"))
@@ -185,8 +201,7 @@ class MonitorTypesIT extends DatabaseTestSupport {
         assertThat(
                         db.queryForObject(
                                 "select count(*) from notifications where user_id=? and title like 'Domínio%'",
-                                Integer.class,
-                                user.id()))
+                                Integer.class, user.id()))
                 .isEqualTo(1);
     }
 

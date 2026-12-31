@@ -40,7 +40,14 @@ public class DomainRegistry {
                 if (response.isEmpty()) continue;
                 var expires = expiration(response.get());
                 if (expires.isPresent())
-                    return Optional.of(new Registration(domain, expires.get()));
+                    // O registro.br responde também por www.; o nome oficial vem na resposta.
+                    return Optional.of(
+                            new Registration(
+                                    response.get()
+                                            .path("ldhName")
+                                            .asString(domain)
+                                            .toLowerCase(Locale.ROOT),
+                                    expires.get()));
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

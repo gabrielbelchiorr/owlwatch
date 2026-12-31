@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { ListSkeleton } from './Skeleton';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { mutate, ops, type Check, type Incident, type Service } from '../../lib/operations';
+import { mutate, ops, type Check, type Incident } from '../../lib/operations';
+import { newService } from '../../lib/monitors';
 import { Button, Heading, Panel, ErrorNotice, Status } from './common';
 
 export function demoEvidence(checks: Check[], incidents: Incident[]) {
@@ -41,23 +42,17 @@ type Run = {
   baselineChecks: Set<string>;
   baselineIncidents: Map<string, number>;
 };
-const demoInput: Omit<Service, 'id' | 'status' | 'lastCheckAt'> = {
-  name: 'Checkout · demonstração',
+const demoInput = {
+  ...newService('Checkout · demonstração', 'demo:checkout'),
   description: 'Alvo isolado para demonstração guiada.',
-  endpoint: 'demo:checkout',
   environment: 'STAGING',
   ownerName: 'Laboratório',
   tags: 'demo',
-  criticality: 'HIGH',
   intervalSeconds: 5,
   timeoutMs: 2500,
   latencyThresholdMs: 500,
-  expectedStatus: 200,
   expectedContent: 'ok',
   runbook: 'Conferir HTTP, latência, timeline e duas checagens de recuperação.',
-  sloTarget: 99,
-  enabled: true,
-  publicVisible: false,
 };
 
 export function DemoGuide({ admin }: { admin: boolean }) {

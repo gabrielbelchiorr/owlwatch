@@ -1,6 +1,6 @@
 # Modelo de dados atual
 
-Schema versionado em V1 (identidade/auditoria), V2 (operações e identidade avançada), V3 (cancelamento de janelas), V4 (índices de retenção/histórico, semântica dos contadores, origem e reaberturas de incidentes) e V5 (canais de alerta, tokens de integração, versão do deploy e link das notificações). Hibernate valida as entidades JPA; novas operações usam JDBC parametrizado sobre o mesmo PostgreSQL e gerenciador transacional.
+Schema versionado em V1 (identidade/auditoria), V2 (operações e identidade avançada), V3 (cancelamento de janelas), V4 (índices de retenção/histórico, semântica dos contadores, origem e reaberturas de incidentes), V5 (canais de alerta, tokens de integração, versão do deploy e link das notificações) e V6 (tipos de monitor, confirmação configurável, tempos por etapa, evidência e vencimento do domínio). Hibernate valida as entidades JPA; novas operações usam JDBC parametrizado sobre o mesmo PostgreSQL e gerenciador transacional.
 
 ```mermaid
 erDiagram
@@ -28,9 +28,9 @@ erDiagram
 | --- | --- |
 | `app_users` | E-mail normalizado UNIQUE, hash BCrypt, confirmação, versão de sessão e segredo MFA cifrado |
 | `memberships` | Unique `(organization_id,user_id)`; papéis limitados; mudança validada no servidor |
-| `monitored_services` | Configuração, estado, contadores, agendamento e lease token; unique `(organization_id,id)`. `failures` = FAILED consecutivos; `degraded` = não saudáveis consecutivos (DEGRADED ou FAILED); `successes` = HEALTHY consecutivos |
-| `check_results` | Unique `(service_id,scheduled_at)`; FK composta tenant/serviço; outcome, erro sanitizado, latência nullable e elegibilidade SLO; índice em `checked_at` para a retenção em lotes (V4) |
-| `incidents` | Índice parcial único de incidente ativo por serviço; FK composta; datas de ACK/resolução; `source` AUTOMATIC/MANUAL e `reopened_count` (V4) |
+| `monitored_services` | Configuração, estado, contadores, agendamento e lease token; unique `(organization_id,id)`. `failures` = FAILED consecutivos; `degraded` = não saudáveis consecutivos (DEGRADED ou FAILED); `successes` = HEALTHY consecutivos. `heartbeat_token` único; `domain_*` atualizado uma vez por dia |
+| `check_results` | Unique `(service_id,scheduled_at)`; FK composta tenant/serviço; outcome, erro sanitizado, latência nullable, tempos por etapa e elegibilidade SLO; índice em `checked_at` para a retenção em lotes (V4) |
+| `incidents` | Índice parcial único de incidente ativo por serviço; FK composta; datas de ACK/resolução; `source` AUTOMATIC/MANUAL e `reopened_count` (V4); `evidence` com a resposta observada (V6) |
 | `incident_events` | Timeline de ator/tipo/mensagem; FK composta com incidente |
 | `service_windows` | MAINTENANCE/SILENCE, datas, motivo e `cancelled_at`; duração limitada pela aplicação |
 | `service_annotations` | Deploy/change/note com timestamp, ator (nulo quando veio do CI) e `version` |

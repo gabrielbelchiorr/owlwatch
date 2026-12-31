@@ -69,7 +69,8 @@ public class SecurityConfiguration {
         provider.setPasswordEncoder(encoder);
         http.authenticationManager(new ProviderManager(provider));
         http.authorizeHttpRequests(auth ->
-                // Fim do SSE: o container redespacha uma requisição que já foi autorizada. Sem isto,
+                // Fim do SSE: o container redespacha uma requisição que já foi autorizada. Sem
+                // isto,
                 // cada logout com o stream aberto registrava um erro de acesso negado.
                 auth.dispatcherTypeMatchers(DispatcherType.ASYNC)
                         .permitAll()

@@ -226,7 +226,8 @@ public class ServiceCatalog {
     public void checkNow(SessionUser user, UUID id) {
         var service = get(user.organizationId(), id);
         if (SafeHttpProbe.HEARTBEAT.equals(service.get("endpoint")))
-            throw new RuleViolation("Este monitor espera o sinal da sua tarefa; não há o que checar.");
+            throw new RuleViolation(
+                    "Este monitor espera o sinal da sua tarefa; não há o que checar.");
         if (Boolean.FALSE.equals(service.get("enabled")))
             throw new RuleViolation("Retome o monitoramento antes de verificar.");
         db.update(

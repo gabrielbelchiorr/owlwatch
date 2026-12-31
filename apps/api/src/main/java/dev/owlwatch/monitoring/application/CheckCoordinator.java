@@ -88,8 +88,8 @@ public class CheckCoordinator {
     }
 
     /**
-     * Sinal recebido de uma tarefa agendada. O próximo prazo é o intervalo mais a tolerância; se ele
-     * passar em silêncio, {@link #claim} encontra o serviço e o motor registra a ausência.
+     * Sinal recebido de uma tarefa agendada. O próximo prazo é o intervalo mais a tolerância; se
+     * ele passar em silêncio, {@link #claim} encontra o serviço e o motor registra a ausência.
      *
      * @return falso se o token não existe ou o monitor está pausado
      */
@@ -132,14 +132,15 @@ public class CheckCoordinator {
                         ? ((Number) row.get("failures")).intValue() + 1
                         : 0;
         // Um heartbeat já é a confirmação da própria tarefa: um silêncio abre e um sinal encerra.
-        int limit =
-                task.heartbeat() ? 1 : ((Number) row.get("failure_threshold")).intValue();
+        int limit = task.heartbeat() ? 1 : ((Number) row.get("failure_threshold")).intValue();
         int recovery = task.heartbeat() ? 1 : 2;
         // Saudável com incidente automático ainda aberto: a recuperação só é confirmada no segundo
         // sucesso (IncidentService.transition). Até lá o serviço aparece "RECOVERING", e não "UP".
         String status =
                 result.healthy()
-                        ? (success < recovery && automaticIncidentActive(task) ? "RECOVERING" : "UP")
+                        ? (success < recovery && automaticIncidentActive(task)
+                                ? "RECOVERING"
+                                : "UP")
                         : failure >= limit
                                 ? "DOWN"
                                 : degraded >= limit ? "DEGRADED" : (String) row.get("status");
@@ -230,7 +231,8 @@ public class CheckCoordinator {
                             "HTTP " + result.httpStatus() + " (esperado " + task.expected() + ")";
                     case "TIMEOUT" -> "sem resposta em " + task.timeout() + " ms";
                     case "CONTENT_MISMATCH" -> "o conteúdo esperado não apareceu na resposta";
-                    case "CONTENT_FORBIDDEN" -> "a resposta trouxe um conteúdo que não deveria aparecer";
+                    case "CONTENT_FORBIDDEN" ->
+                            "a resposta trouxe um conteúdo que não deveria aparecer";
                     case "DNS_ERROR" -> "o endereço não foi encontrado no DNS";
                     case "CONNECTION_REFUSED" -> "o servidor recusou a conexão";
                     case "HEARTBEAT_MISSED" -> "a tarefa não deu sinal de vida no prazo";

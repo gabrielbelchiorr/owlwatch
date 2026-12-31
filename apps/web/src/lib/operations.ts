@@ -1,4 +1,5 @@
 import { request } from './api';
+import type { ServiceInput } from './monitors';
 export type Service = {
   id: string;
   name: string;
@@ -13,12 +14,18 @@ export type Service = {
   latencyThresholdMs: number;
   expectedStatus: number;
   expectedContent: string;
+  contentMode: string;
+  failureThreshold: number;
+  graceSeconds: number;
   runbook: string;
   sloTarget: number;
   enabled: boolean;
   publicVisible: boolean;
   status: string;
   lastCheckAt: string | null;
+  failures?: number;
+  domainName?: string | null;
+  domainExpiresAt?: string | null;
 };
 export type Check = {
   id: string;
@@ -27,6 +34,32 @@ export type Check = {
   latencyMs: number | null;
   outcome: string;
   errorCode: string | null;
+  dnsMs?: number | null;
+  connectMs?: number | null;
+  tlsMs?: number | null;
+  firstByteMs?: number | null;
+};
+/** Verificação avulsa: nada é gravado no servidor. */
+export type Probe = {
+  target: string;
+  checkedAt: string;
+  up: boolean;
+  result: {
+    httpStatus: number | null;
+    latencyMs: number | null;
+    outcome: string;
+    errorCode: string | null;
+    certificateExpiresAt: string | null;
+    details?: {
+      dnsMs: number | null;
+      connectMs: number | null;
+      tlsMs: number | null;
+      firstByteMs: number | null;
+      address: string | null;
+      location: string | null;
+      evidence: string;
+    };
+  };
 };
 export type Beat = {
   serviceId: string;
@@ -72,6 +105,7 @@ export type Incident = {
   resolutionNote: string;
   postmortem: string;
   runbook?: string;
+  evidence?: string;
   recentChanges?: Annotation[];
   events?: {
     id: string;
@@ -150,7 +184,7 @@ export type Dashboard = {
   activeIncidents: number;
   metrics: Metrics;
   series: Point[];
-  engine: { overdue: number; stale: number };
+  engine: { overdue: number; stale: number; offline?: boolean };
   generatedAt: string;
   timeline: {
     id: string;
@@ -203,7 +237,19 @@ export const ops = {
     request<Availability>(`/api/v1/reporting/services/${id}/availability?days=${days}`),
   checks: (id: string, hours: number, page = 0) =>
     request<Check[]>(`/api/v1/services/${id}/checks?hours=${hours}&page=${page}`),
-  save: (data: Omit<Service, 'id' | 'status' | 'lastCheckAt'>, id?: string) =>
+  check: (body: {
+    target: string;
+    expectedStatus?: number | null;
+    expectedContent?: string;
+    contentMode?: string;
+  }) => mutate<Probe>('/api/v1/tools/check', body),
+  domain: (host: string) =>
+    request<{ domain: string; expiresAt: string | null }>(
+      `/api/v1/tools/domain?host=${encodeURIComponent(host)}`,
+    ),
+  checkNow: (id: string) => mutate(`/api/v1/services/${id}/check`),
+  heartbeat: (id: string) => request<{ token: string }>(`/api/v1/services/${id}/heartbeat`),
+  save: (data: ServiceInput, id?: string) =>
     mutate<Service>(`/api/v1/services${id ? '/' + id : ''}`, data, id ? 'PUT' : 'POST'),
   incidents: (status = '', page = 0) =>
     request<Incident[]>(`/api/v1/incidents?${new URLSearchParams({ status, page: String(page) })}`),

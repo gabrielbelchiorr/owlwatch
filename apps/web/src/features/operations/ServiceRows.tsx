@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ops, type Beat, type Service } from '../../lib/operations';
+import { address, confirming, monitorKind } from '../../lib/monitors';
 import { Beacon, Button, duration, environmentNames, format, Pulse, Status } from './common';
 import { PulseSkeleton } from './Skeleton';
 
@@ -14,8 +15,6 @@ function useNow() {
   }, []);
   return now;
 }
-
-const address = (endpoint: string) => endpoint.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 export function ServiceRows({
   services,
@@ -41,6 +40,10 @@ export function ServiceRows({
     <ul className="service-rows" aria-label={label}>
       {services.map((s) => {
         const recent = beats.get(s.id) ?? [];
+        const heartbeat = monitorKind(s.endpoint) === 'heartbeat';
+        const ago = s.lastCheckAt
+          ? `há ${duration((now - Date.parse(s.lastCheckAt)) / 1000)}`
+          : 'sem checagem';
         return (
           <li className="service-row" key={s.id}>
             <div className="service-identity">
@@ -56,19 +59,28 @@ export function ServiceRows({
               <PulseSkeleton />
             ) : (
               <span className="pulse-waiting">
-                {s.enabled ? 'Aguardando a primeira checagem' : 'Monitoramento pausado'}
+                {!s.enabled
+                  ? 'Monitoramento pausado'
+                  : heartbeat
+                    ? 'Aguardando o primeiro sinal da tarefa'
+                    : 'Aguardando a primeira checagem'}
               </span>
             )}
             <div className="service-latency">
-              <strong>{format(recent.at(-1)?.latencyMs, ' ms')}</strong>
-              <small>
-                {s.lastCheckAt
-                  ? `há ${duration((now - Date.parse(s.lastCheckAt)) / 1000)}`
-                  : 'sem checagem'}
-              </small>
+              {heartbeat ? (
+                <>
+                  <strong>{s.lastCheckAt ? ago : '—'}</strong>
+                  <small>último sinal</small>
+                </>
+              ) : (
+                <>
+                  <strong>{format(recent.at(-1)?.latencyMs, ' ms')}</strong>
+                  <small>{ago}</small>
+                </>
+              )}
             </div>
             <div>
-              <Status value={s.status} />
+              <Status value={s.status} label={confirming(s) ? 'Confirmando falha' : undefined} />
               <small>{environmentNames[s.environment] ?? s.environment}</small>
             </div>
             {onEdit && (

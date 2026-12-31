@@ -11,8 +11,8 @@ import java.util.List;
  * Diferencia "o site caiu" de "a internet deste computador caiu".
  *
  * <p>Abre uma conexão TCP, sem enviar dados, com dois servidores de DNS públicos. Só declara queda
- * local se eles já responderam alguma vez: em uma rede que os bloqueia, a proteção fica desligada em
- * vez de esconder falhas reais.
+ * local se eles já responderam alguma vez: em uma rede que os bloqueia, a proteção fica desligada
+ * em vez de esconder falhas reais.
  */
 @Component
 public class Connectivity {

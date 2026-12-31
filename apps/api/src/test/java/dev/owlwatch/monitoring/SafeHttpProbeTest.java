@@ -82,7 +82,9 @@ class SafeHttpProbeTest {
     @Test
     void explainsTheFailureAndTimesEachStep() {
         var failed = probe.check("demo:checkout", 1500, 1000, 200, "missing");
-        assertThat(failed.details().evidence()).startsWith("HTTP 200").contains("\"status\":\"ok\"");
+        assertThat(failed.details().evidence())
+                .startsWith("HTTP 200")
+                .contains("\"status\":\"ok\"");
         assertThat(failed.details().firstByteMs()).isNotNull();
         assertThat(failed.details().connectMs()).isNotNull();
         assertThat(probe.check("demo:checkout", 1500, 1000, 200, "").details().evidence())
@@ -99,8 +101,7 @@ class SafeHttpProbeTest {
     @Test
     void anySuccessAcceptsRedirectsAndReportsWhereTheyLead() {
         mode.set("redirect");
-        var result =
-                probe.check("demo:checkout", 1000, 1000, SafeHttpProbe.ANY_SUCCESS, "");
+        var result = probe.check("demo:checkout", 1000, 1000, SafeHttpProbe.ANY_SUCCESS, "");
         assertThat(result.healthy()).isTrue();
         assertThat(result.details().location()).isEqualTo("/secret");
     }
