@@ -1,4 +1,5 @@
 import { ExportButton } from './ExportButton';
+import { ListSkeleton, PageSkeleton } from './Skeleton';
 import { PostmortemEditor } from './IncidentReport';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -13,7 +14,6 @@ import {
   eventNames,
   Feedback,
   Heading,
-  LoadingState,
   Panel,
   Status,
   useAction,
@@ -74,7 +74,7 @@ export function Incidents({ canEdit = false }: { canEdit?: boolean }) {
         }
       >
         {data.isPending ? (
-          <LoadingState />
+          <ListSkeleton />
         ) : data.error ? (
           <ErrorNotice>{data.error.message}</ErrorNotice>
         ) : (
@@ -138,7 +138,7 @@ export function IncidentDetail({ canEdit }: { canEdit: boolean }) {
   const data = useQuery({ queryKey: ['ops', 'incident', id], queryFn: () => ops.incident(id) }),
     team = useQuery({ queryKey: ['ops', 'team'], queryFn: ops.team });
   const action = useAction(`/api/v1/incidents/${id}/actions`);
-  if (data.isPending) return <LoadingState />;
+  if (data.isPending) return <PageSkeleton />;
   if (data.error) return <ErrorNotice>{data.error.message}</ErrorNotice>;
   const incident = data.data;
   return (
@@ -299,7 +299,7 @@ export function Notifications({ readOnly = false }: { readOnly?: boolean }) {
       </Heading>
       {all.error && <ErrorNotice>{all.error.message}</ErrorNotice>}
       {data.isPending ? (
-        <LoadingState />
+        <ListSkeleton />
       ) : data.error ? (
         <ErrorNotice>{data.error.message}</ErrorNotice>
       ) : (

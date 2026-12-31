@@ -28,6 +28,12 @@ export type Check = {
   outcome: string;
   errorCode: string | null;
 };
+export type Beat = {
+  serviceId: string;
+  checkedAt: string;
+  latencyMs: number | null;
+  outcome: string;
+};
 export type Metrics = {
   total: number;
   eligible: number;
@@ -190,6 +196,7 @@ export const ops = {
       `/api/v1/reporting/dashboard?${new URLSearchParams({ hours: String(hours), environment, status })}`,
     ),
   services: () => request<Service[]>('/api/v1/services'),
+  pulse: () => request<Beat[]>('/api/v1/services/pulse'),
   service: (id: string, hours: number) =>
     request<ServiceReport>(`/api/v1/reporting/services/${id}?hours=${hours}`),
   availability: (id: string, days: number) =>

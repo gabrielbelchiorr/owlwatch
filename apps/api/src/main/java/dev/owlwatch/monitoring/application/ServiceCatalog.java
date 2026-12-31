@@ -228,6 +228,15 @@ public class ServiceCatalog {
         events.publishEvent(new OperationsChanged(user.organizationId()));
     }
 
+    /** Últimas checagens de todos os serviços em uma consulta, da mais antiga à mais nova. */
+    public List<Map<String, Object>> pulse(UUID org) {
+        return db.query(
+                "select c.service_id,c.checked_at,c.latency_ms,c.outcome from monitored_services s cross join lateral (select service_id,checked_at,latency_ms,outcome from check_results where organization_id=s.organization_id and service_id=s.id and checked_at>=? order by checked_at desc limit 32) c where s.organization_id=? order by c.service_id,c.checked_at",
+                Rows.MAP,
+                Rows.time(clock.instant().minus(java.time.Duration.ofHours(24))),
+                org);
+    }
+
     public List<Map<String, Object>> history(UUID org, UUID id, int hours, int page) {
         get(org, id);
         if (hours < 1 || hours > 168 || page < 0 || page > 10000)

@@ -4,7 +4,7 @@ import { Services, ServiceDetail } from '../operations/Services';
 import { Incidents, IncidentDetail, Notifications } from '../operations/Incidents';
 import { IncidentReport } from '../operations/IncidentReport';
 import { DemoGuide } from '../operations/DemoGuide';
-import { useMobileMenu, useRouteFocus } from '../../components/accessibility';
+import { useMobileMenu, useNavIndicator, useRouteFocus } from '../../components/accessibility';
 import { useLocation } from 'react-router-dom';
 import { Settings } from '../operations/Settings';
 import { useLiveRefresh } from '../operations/common';
@@ -17,7 +17,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleHelp,
-  Command,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -29,7 +28,8 @@ import {
   X,
 } from 'lucide-react';
 import { api, type CurrentUser } from '../../lib/api';
-import { Brand, Button, ErrorNotice, LoadingState } from '../../components/ui';
+import { ListSkeleton } from '../operations/Skeleton';
+import { Brand, Button, ErrorNotice } from '../../components/ui';
 
 const roleNames = { ADMIN: 'Administrador', OPERATOR: 'Operador', VIEWER: 'Observador' };
 const eventNames: Record<string, string> = {
@@ -67,11 +67,24 @@ const eventNames: Record<string, string> = {
   STATUS_PAGE_UPDATED: 'Página pública alterada',
 };
 
+const sections: Record<string, string> = {
+  overview: 'Visão geral',
+  services: 'Serviços',
+  incidents: 'Incidentes',
+  notifications: 'Notificações',
+  settings: 'Equipe e segurança',
+  activity: 'Atividade da conta',
+  'demo-guide': 'Demonstração guiada',
+  guide: 'Primeiros passos',
+};
+
 export function Workspace({ user }: { user: CurrentUser }) {
   const [menu, setMenu] = useState(false);
   const closeMenu = useCallback(() => setMenu(false), []);
   useMobileMenu(menu, closeMenu);
-  useRouteFocus(useLocation().pathname);
+  const { pathname } = useLocation();
+  useRouteFocus(pathname);
+  const nav = useNavIndicator(pathname);
   const client = useQueryClient();
   const live = useLiveRefresh();
   const canEdit = user.role !== 'VIEWER';
@@ -108,8 +121,8 @@ export function Workspace({ user }: { user: CurrentUser }) {
             <small>{user.readOnly ? 'Demonstração somente leitura' : 'Organização atual'}</small>
           </span>
         </div>
-        <span className="nav-label">WORKSPACE</span>
-        <nav onClick={() => setMenu(false)}>
+        <nav ref={nav} onClick={() => setMenu(false)}>
+          <span className="nav-indicator" aria-hidden="true" />
           <NavLink to="/overview">
             <LayoutDashboard size={17} /> Visão geral
           </NavLink>
@@ -172,8 +185,9 @@ export function Workspace({ user }: { user: CurrentUser }) {
               <Menu size={20} />
             </button>
             <span className="breadcrumb">
-              Workspace <ChevronRight size={13} />
-              <strong>{user.organizationName}</strong>
+              <span>{user.organizationName}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+              <strong>{sections[pathname.split('/')[1]] ?? 'Visão geral'}</strong>
             </span>
           </div>
           <span className={`health-pill ${ready ? 'health-up' : ''}`} role="status">
@@ -191,41 +205,41 @@ export function Workspace({ user }: { user: CurrentUser }) {
           {logout.error && (
             <ErrorNotice>Não foi possível encerrar a sessão. Tente novamente.</ErrorNotice>
           )}
-          <Routes>
-            <Route path="/overview" element={<Dashboard name={user.displayName} />} />
-            <Route path="/services" element={<Services canEdit={canEdit} />} />
-            <Route
-              path="/services/:id"
-              element={<ServiceDetail canEdit={canEdit} admin={user.role === 'ADMIN'} />}
-            />
-            <Route path="/incidents/:id/report" element={<IncidentReport />} />
-            <Route path="/demo-guide" element={<DemoGuide admin={user.role === 'ADMIN'} />} />
-            <Route path="/incidents" element={<Incidents canEdit={canEdit} />} />
-            <Route path="/incidents/:id" element={<IncidentDetail canEdit={canEdit} />} />
-            <Route
-              path="/notifications"
-              element={<Notifications readOnly={user.readOnly === true} />}
-            />
-            <Route
-              path="/settings"
-              element={
-                <Settings admin={user.role === 'ADMIN'} readOnlyDemo={user.readOnly === true} />
-              }
-            />
-            <Route
-              path="/activity"
-              element={
-                user.role === 'ADMIN' ? <ActivityPage /> : <Navigate to="/overview" replace />
-              }
-            />
-            <Route path="/guide" element={<Guide />} />
-            <Route path="*" element={<Navigate to="/overview" replace />} />
-          </Routes>
+          <div className="route-view" key={pathname}>
+            <Routes>
+              <Route path="/overview" element={<Dashboard name={user.displayName} />} />
+              <Route path="/services" element={<Services canEdit={canEdit} />} />
+              <Route
+                path="/services/:id"
+                element={<ServiceDetail canEdit={canEdit} admin={user.role === 'ADMIN'} />}
+              />
+              <Route path="/incidents/:id/report" element={<IncidentReport />} />
+              <Route path="/demo-guide" element={<DemoGuide admin={user.role === 'ADMIN'} />} />
+              <Route path="/incidents" element={<Incidents canEdit={canEdit} />} />
+              <Route path="/incidents/:id" element={<IncidentDetail canEdit={canEdit} />} />
+              <Route
+                path="/notifications"
+                element={<Notifications readOnly={user.readOnly === true} />}
+              />
+              <Route
+                path="/settings"
+                element={
+                  <Settings admin={user.role === 'ADMIN'} readOnlyDemo={user.readOnly === true} />
+                }
+              />
+              <Route
+                path="/activity"
+                element={
+                  user.role === 'ADMIN' ? <ActivityPage /> : <Navigate to="/overview" replace />
+                }
+              />
+              <Route path="/guide" element={<Guide />} />
+              <Route path="*" element={<Navigate to="/overview" replace />} />
+            </Routes>
+          </div>
         </main>
         <footer className="workspace-footer">
-          <span>
-            <Command size={13} /> Owlwatch workspace
-          </span>
+          <span>Owlwatch</span>
           <span>
             {live
               ? 'Atualização ao vivo conectada'
@@ -244,7 +258,6 @@ function ActivityPage() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">RASTREABILIDADE</span>
           <h1>Atividade da conta</h1>
           <p>Ações registradas no workspace da sua organização.</p>
         </div>
@@ -258,7 +271,7 @@ function ActivityPage() {
           <span className="subtle-tag">Acesso administrativo</span>
         </div>
         {query.isPending ? (
-          <LoadingState label="Carregando atividade…" />
+          <ListSkeleton />
         ) : query.isError ? (
           <div className="panel-body">
             <ErrorNotice>{query.error.message}</ErrorNotice>
@@ -336,7 +349,6 @@ function Guide() {
     <>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">PRIMEIROS PASSOS</span>
           <h1>Seu ponto de partida.</h1>
           <p>Conheça o que já está disponível no seu workspace.</p>
         </div>
@@ -345,25 +357,21 @@ function Guide() {
         {[
           {
             icon: ShieldCheck,
-            number: '01',
             title: 'Acesse com segurança',
             text: 'Entre com sua conta e encerre a sessão ao terminar em um computador compartilhado.',
           },
           {
             icon: ListChecks,
-            number: '02',
             title: 'Acompanhe os acessos',
             text: 'Administradores consultam em Atividade da conta quem alterou serviços, incidentes, equipe e segurança.',
           },
           {
             icon: Server,
-            number: '03',
             title: 'Prepare a operação',
             text: 'Cadastre um endpoint em Serviços. Três checagens não saudáveis seguidas abrem um incidente; duas saudáveis o resolvem.',
           },
         ].map((item) => (
-          <section className="panel guide-card" key={item.number}>
-            <span className="guide-number">{item.number}</span>
+          <section className="panel guide-card" key={item.title}>
             <item.icon size={25} />
             <h2>{item.title}</h2>
             <p>{item.text}</p>

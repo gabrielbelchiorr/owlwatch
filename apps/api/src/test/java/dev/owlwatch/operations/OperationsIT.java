@@ -257,6 +257,20 @@ class OperationsIT extends DatabaseTestSupport {
     }
 
     @Test
+    void pulseIsChronologicalBoundedAndTenantScoped() {
+        db.update(
+                "insert into check_results(id,organization_id,service_id,scheduled_at,checked_at,latency_ms,outcome) select gen_random_uuid(),?,?,now()-g*interval '1 minute',now()-g*interval '1 minute',g,'HEALTHY' from generate_series(1,40) g",
+                user.organizationId(),
+                service);
+        assertThat(catalog.pulse(user.organizationId()))
+                .hasSize(32)
+                .extracting(b -> ((Number) b.get("latencyMs")).intValue())
+                .startsWith(32)
+                .endsWith(1);
+        assertThat(catalog.pulse(UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
     void crossTenantReadAndViewerWritesAreDenied() throws Exception {
         UUID foreign = UUID.randomUUID();
         assertThatThrownBy(() -> catalog.get(foreign, service))

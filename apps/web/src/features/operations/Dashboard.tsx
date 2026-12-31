@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DashboardSkeleton } from './Skeleton';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ops } from '../../lib/operations';
@@ -9,12 +10,12 @@ import {
   Empty,
   ErrorNotice,
   Heading,
-  LoadingState,
   MetricCards,
   Panel,
   Status,
   statusNames,
 } from './common';
+import { ServiceRows } from './ServiceRows';
 export function Dashboard({ name }: { name: string }) {
   const [hours, setHours] = useState(24),
     [environment, setEnvironment] = useState(''),
@@ -62,19 +63,19 @@ export function Dashboard({ name }: { name: string }) {
         </div>
       </Heading>
       {data.isPending ? (
-        <LoadingState />
+        <DashboardSkeleton />
       ) : data.isError ? (
         <ErrorNotice>{data.error.message}</ErrorNotice>
       ) : (
         <>
           <div className="op-status-cards">
             {Object.entries(data.data.counts).map(([key, value]) => (
-              <div className="op-metric" key={key}>
+              <div className={`op-metric ${value ? '' : 'op-metric-zero'}`} key={key}>
                 <Status value={key} />
                 <strong>{value}</strong>
               </div>
             ))}
-            <div className="op-metric">
+            <div className={`op-metric ${data.data.activeIncidents ? '' : 'op-metric-zero'}`}>
               <span>Incidentes ativos</span>
               <strong>{data.data.activeIncidents}</strong>
             </div>
@@ -93,38 +94,8 @@ export function Dashboard({ name }: { name: string }) {
           <Panel title="Desempenho observado">
             <Chart points={data.data.series} />
           </Panel>
-          <Panel title="Serviços">
-            <div
-              className="table-scroll"
-              tabIndex={0}
-              role="region"
-              aria-label="Serviços monitorados"
-            >
-              <table>
-                <thead>
-                  <tr>
-                    <th>Serviço</th>
-                    <th>Ambiente</th>
-                    <th>Status</th>
-                    <th>Última coleta</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.data.services.map((s) => (
-                    <tr key={s.id}>
-                      <td>
-                        <Link to={'/services/' + s.id}>{s.name}</Link>
-                      </td>
-                      <td>{s.environment}</td>
-                      <td>
-                        <Status value={s.status} />
-                      </td>
-                      <td>{date(s.lastCheckAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <Panel title="Serviços" flush>
+            <ServiceRows services={data.data.services} label="Serviços monitorados" />
             {!data.data.services.length && (
               <Empty>
                 Cadastre um serviço autorizado em <Link to="/services">Serviços</Link> para iniciar

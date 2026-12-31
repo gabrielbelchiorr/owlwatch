@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PageSkeleton } from './Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, clearCsrf, request } from '../../lib/api';
 import { ops, mutate } from '../../lib/operations';
@@ -10,7 +11,6 @@ import {
   ErrorNotice,
   Feedback,
   Heading,
-  LoadingState,
   Panel,
   useAction,
 } from './common';
@@ -51,7 +51,7 @@ export function Settings({
       client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'session' });
     },
   });
-  if (account.isPending) return <LoadingState />;
+  if (account.isPending) return <PageSkeleton />;
   if (account.error) return <ErrorNotice>{account.error.message}</ErrorNotice>;
   if (readOnlyDemo)
     return (

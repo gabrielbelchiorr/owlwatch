@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ListSkeleton } from './Skeleton';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Brand, Button, ErrorNotice } from '../../components/ui';
 import { request } from '../../lib/api';
@@ -17,7 +18,7 @@ export function PublicStatus({ slug }: { slug: string }) {
     <main className="op-public">
       <Brand />
       {data.isPending ? (
-        <LoadingState />
+        <ListSkeleton />
       ) : data.error ? (
         <ErrorNotice>Página indisponível ou não publicada.</ErrorNotice>
       ) : (
