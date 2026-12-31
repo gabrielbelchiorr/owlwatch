@@ -85,3 +85,18 @@ export function useMobileMenu(open: boolean, close: () => void) {
     };
   }, [open, close]);
 }
+
+/** Posiciona o marcador do menu sobre a página atual; a primeira posição não anima. */
+export function useNavIndicator(pathname: string) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const marker = ref.current?.querySelector<HTMLElement>('.nav-indicator');
+    const active = ref.current?.querySelector<HTMLElement>('a.active');
+    if (!marker) return;
+    marker.style.height = `${active?.offsetHeight ?? 0}px`;
+    if (active) marker.style.transform = `translateY(${active.offsetTop}px)`;
+    const frame = requestAnimationFrame(() => (marker.dataset.ready = ''));
+    return () => cancelAnimationFrame(frame);
+  }, [pathname]);
+  return ref;
+}

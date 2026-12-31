@@ -1,7 +1,7 @@
 import { useEffect, useState, useId, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, ErrorNotice, LoadingState } from '../../components/ui';
-import { mutate, type Annotation, type Metrics, type Point } from '../../lib/operations';
+import { mutate, type Annotation, type Beat, type Metrics, type Point } from '../../lib/operations';
 export { Button, ErrorNotice, LoadingState };
 export const format = (value: number | null | undefined, suffix = '') =>
   value == null
@@ -89,20 +89,70 @@ export function Status({ value }: { value: string }) {
     </span>
   );
 }
+export const environmentNames: Record<string, string> = {
+  PRODUCTION: 'Produção',
+  STAGING: 'Homologação',
+  DEVELOPMENT: 'Desenvolvimento',
+};
+/** O anel se abre de novo quando `beat` muda, ou seja, a cada checagem recebida. */
+export function Beacon({
+  status,
+  beat,
+  large = false,
+}: {
+  status: string;
+  beat?: string | null;
+  large?: boolean;
+}) {
+  return (
+    <span
+      key={beat}
+      className={`beacon status-${status.toLowerCase()} ${large ? 'beacon-lg' : ''}`}
+      aria-hidden="true"
+    />
+  );
+}
+/** Últimas checagens, da mais antiga à mais nova. A altura compara latências entre si. */
+export function Pulse({ beats }: { beats: Omit<Beat, 'serviceId'>[] }) {
+  const max = Math.max(1, ...beats.map((b) => b.latencyMs ?? 0));
+  const failed = beats.filter((b) => b.outcome === 'FAILED').length;
+  return (
+    <div
+      className="pulse"
+      role="img"
+      aria-label={`Últimas ${beats.length} checagens, ${failed} com falha.`}
+    >
+      {beats.map((b) => (
+        <span
+          key={b.checkedAt}
+          className={`pulse-${b.outcome.toLowerCase()}`}
+          style={{
+            height: `${b.outcome === 'FAILED' ? 100 : 25 + (65 * (b.latencyMs ?? 0)) / max}%`,
+          }}
+          title={`${date(b.checkedAt)}: ${statusNames[b.outcome] ?? b.outcome}${b.latencyMs == null ? '' : `, ${b.latencyMs} ms`}`}
+        />
+      ))}
+    </div>
+  );
+}
 export function Heading({
   title,
   description,
+  beacon,
   children,
 }: {
   title: string;
   description: string;
+  beacon?: ReactNode;
   children?: ReactNode;
 }) {
   return (
     <div className="page-heading">
       <div>
-        <span className="eyebrow">OPERAÇÃO EM CONTEXTO</span>
-        <h1>{title}</h1>
+        <div className="heading-title">
+          {beacon}
+          <h1>{title}</h1>
+        </div>
         <p>{description}</p>
       </div>
       {children}
@@ -113,10 +163,13 @@ export function Panel({
   title,
   children,
   action,
+  flush = false,
 }: {
   title: string;
   children: ReactNode;
   action?: ReactNode;
+  /** Conteúdo encosta nas bordas, como uma lista de linhas. */
+  flush?: boolean;
 }) {
   const headingId = useId();
   return (
@@ -125,7 +178,7 @@ export function Panel({
         <h2 id={headingId}>{title}</h2>
         {action}
       </div>
-      <div className="op-panel-body">{children}</div>
+      <div className={flush ? '' : 'op-panel-body'}>{children}</div>
     </section>
   );
 }
@@ -160,15 +213,28 @@ export function useLiveRefresh() {
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
-    const stream = new EventSource('/api/v1/events');
+    let stream: EventSource;
+    let retry: ReturnType<typeof setTimeout>;
     const refresh = () => {
       setConnected(true);
       void client.invalidateQueries({ queryKey: ['ops'] });
     };
-    stream.addEventListener('refresh', refresh);
-    stream.onopen = refresh;
-    stream.onerror = () => setConnected(false);
-    return () => stream.close();
+    const connect = () => {
+      stream = new EventSource('/api/v1/events');
+      stream.addEventListener('refresh', refresh);
+      stream.onopen = refresh;
+      stream.onerror = () => {
+        setConnected(false);
+        // Uma resposta de erro (429 após recarregar várias vezes, por exemplo) encerra o
+        // EventSource de vez; quedas de rede ele mesmo retoma.
+        if (stream.readyState === EventSource.CLOSED) retry = setTimeout(connect, 5000);
+      };
+    };
+    connect();
+    return () => {
+      clearTimeout(retry);
+      stream.close();
+    };
   }, [client]);
   return connected;
 }
@@ -194,6 +260,7 @@ export function MetricCards({ metrics }: { metrics: Metrics }) {
 export function Chart({ points, deploys = [] }: { points: Point[]; deploys?: Annotation[] }) {
   const [index, setIndex] = useState(0);
   const [showP95, setShowP95] = useState(true);
+  const gradient = useId();
   useEffect(() => setIndex((i) => Math.min(i, Math.max(0, points.length - 1))), [points.length]);
   if (!points.length) return <Empty>Sem amostras de desempenho neste período.</Empty>;
   const selected = points[Math.min(index, points.length - 1)],
@@ -208,6 +275,26 @@ export function Chart({ points, deploys = [] }: { points: Point[]; deploys?: Ann
     const time = Date.parse(d.occurredAt);
     return time >= start && time < end + 60000;
   });
+  /** Um polígono por trecho contínuo: a lacuna de coleta também fica sem preenchimento. */
+  function area() {
+    const segments: Point[][] = [];
+    let previous = 0;
+    for (const p of points) {
+      const time = Date.parse(p.bucket);
+      if (p.meanLatencyMs == null) previous = 0;
+      else {
+        if (previous && time - previous <= 90000) segments[segments.length - 1].push(p);
+        else segments.push([p]);
+        previous = time;
+      }
+    }
+    return segments
+      .map(
+        (part) =>
+          `M${x(part[0])},${y(0)} ${part.map((p) => `L${x(p)},${y(p.meanLatencyMs!)}`).join(' ')} L${x(part[part.length - 1])},${y(0)} Z`,
+      )
+      .join(' ');
+  }
   function line(field: 'meanLatencyMs' | 'p95') {
     let previous = 0;
     return points
@@ -248,18 +335,31 @@ export function Chart({ points, deploys = [] }: { points: Point[]; deploys?: Ann
       >
         {[0, 0.5, 1].map((f) => (
           <g key={f}>
-            <line x1="40" x2="760" y1={y(max * f)} y2={y(max * f)} stroke="#2b3747" />
-            <text x="4" y={y(max * f) - 5} fill="#a0aec0" fontSize="11">
+            <line x1="40" x2="760" y1={y(max * f)} y2={y(max * f)} className="op-chart-grid" />
+            <text x="4" y={y(max * f) - 5}>
               {Math.round(max * f)}
             </text>
           </g>
         ))}
-        <path d={line('meanLatencyMs')} fill="none" stroke="#7dd3b0" strokeWidth="2" />
+        <path
+          d={line('meanLatencyMs')}
+          fill="none"
+          stroke="#aab8ff"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
+        <defs>
+          <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#aab8ff" stopOpacity="0.26" />
+            <stop offset="1" stopColor="#aab8ff" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={area()} fill={`url(#${gradient})`} />
         {showP95 && (
           <path
             d={line('p95')}
             fill="none"
-            stroke="#e8c486"
+            stroke="#9ea7bd"
             strokeWidth="1.5"
             strokeDasharray="5 3"
           />
@@ -269,10 +369,10 @@ export function Chart({ points, deploys = [] }: { points: Point[]; deploys?: Ann
           return (
             <g key={d.id} className="op-deploy-mark">
               <title>{`Deploy ${d.version ?? d.message} · ${date(d.occurredAt)}`}</title>
-              <line x1={position} x2={position} y1="25" y2="180" stroke="#8fb8f0" />
+              <line x1={position} x2={position} y1="25" y2="180" stroke="#f0bf6a" />
               <path
                 d={`M${position - 5},192 L${position + 5},192 L${position},182 Z`}
-                fill="#8fb8f0"
+                fill="#f0bf6a"
               />
             </g>
           );
@@ -282,7 +382,7 @@ export function Chart({ points, deploys = [] }: { points: Point[]; deploys?: Ann
           x2={x(selected)}
           y1="25"
           y2="180"
-          stroke="#a0aec0"
+          stroke="#eceff8"
           strokeDasharray="3 4"
         />
       </svg>

@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { ListSkeleton } from './Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { ops, type Availability } from '../../lib/operations';
-import { ErrorNotice, LoadingState, Panel, format } from './common';
+import { ErrorNotice, Panel, format } from './common';
 
 const DAY = 86_400_000;
 const dayLabel = (day: string) =>
@@ -86,7 +87,7 @@ export function AvailabilityPanel({ serviceId, target }: { serviceId: string; ta
       }
     >
       {data.isPending ? (
-        <LoadingState />
+        <ListSkeleton />
       ) : data.isError ? (
         <ErrorNotice>{data.error.message}</ErrorNotice>
       ) : (

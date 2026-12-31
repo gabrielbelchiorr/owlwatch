@@ -1,17 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Check,
-  Eye,
-  EyeOff,
-  LockKeyhole,
-  Radio,
-  ShieldCheck,
-} from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { api, ApiError } from '../../lib/api';
 import { Brand, Button, ErrorNotice } from '../../components/ui';
+import { Pulse } from '../operations/common';
+
+/** Ilustração do ciclo: saudável, três falhas, lentidão na volta, saudável. */
+const story = Array.from({ length: 48 }, (_, i) => ({
+  checkedAt: new Date(i * 30000).toISOString(),
+  latencyMs: i === 28 || i === 29 ? 480 : 190 + ((i * 53) % 110),
+  outcome: i > 24 && i < 28 ? 'FAILED' : i === 28 || i === 29 ? 'DEGRADED' : 'HEALTHY',
+}));
 
 export function AuthPage({
   demoEnabled = false,
@@ -65,48 +64,31 @@ export function AuthPage({
       <section className="auth-story" aria-label="Owlwatch, visibilidade operacional">
         <Brand />
         <div className="story-main">
-          <span className="eyebrow">
-            <span className="tiny-dot" /> OPERAÇÃO COM CONTEXTO
-          </span>
           <h1>
             Menos ruído.
             <br />
-            Mais <span>clareza.</span>
+            Mais clareza.
           </h1>
           <p>
-            Um lugar para acompanhar seus serviços, entender falhas e cuidar do que mantém sua
-            operação em movimento.
+            O Owlwatch vigia seus sites e APIs, avisa quando algo falha e mostra o que mudou pouco
+            antes.
           </p>
-          <div className="signal-card" aria-hidden="true">
-            <div className="signal-header">
-              <span>
-                <Radio size={15} /> VISÃO OPERACIONAL
-              </span>
-              <span className="signal-tag">OWLWATCH</span>
-            </div>
-            <div className="signal-flow">
-              <div className="signal-node">
-                <span className="node-dot" /> Observar
-              </div>
-              <div className="flow-line" />
-              <div className="signal-node">
-                <span className="node-dot" /> Entender
-              </div>
-              <div className="flow-line" />
-              <div className="signal-node">
-                <Check size={13} /> Agir
-              </div>
-            </div>
-            <div className="signal-footer">
-              <span>Da detecção à recuperação.</span>
-              <ArrowUpRight size={17} />
-            </div>
+          <div className="story-pulse" aria-hidden="true">
+            <Pulse beats={story} />
           </div>
-        </div>
-        <div className="story-bottom">
-          <span>
-            <ShieldCheck size={16} /> Acesso seguro ao seu workspace
-          </span>
+          <ol className="story-steps">
+            <li>
+              <strong>Três falhas seguidas</strong>
+              abrem um incidente. Uma oscilação isolada não acorda ninguém.
+            </li>
+            <li>
+              <strong>O alerta diz a causa</strong>e qual foi o último deploy.
+            </li>
+            <li>
+              <strong>Duas checagens boas</strong>
+              encerram o incidente sozinhas.
+            </li>
+          </ol>
         </div>
       </section>
 
@@ -115,10 +97,6 @@ export function AuthPage({
           <Brand />
         </div>
         <div className="auth-form-wrap">
-          <div className="auth-icon">
-            <LockKeyhole size={21} aria-hidden="true" />
-          </div>
-          <span className="eyebrow">SEU WORKSPACE</span>
           <h2>{mode === 'login' ? 'Bom ter você por aqui.' : 'Sua operação começa aqui.'}</h2>
           <p className="auth-description">
             {mode === 'login'
@@ -220,7 +198,6 @@ export function AuthPage({
             )}
             <Button type="submit" pending={mutation.isPending}>
               {mode === 'login' ? 'Entrar no workspace' : 'Criar meu workspace'}
-              <ArrowRight size={17} aria-hidden="true" />
             </Button>
           </form>
           <p className="auth-switch">
@@ -239,13 +216,7 @@ export function AuthPage({
               Explorar demonstração somente leitura
             </Button>
           )}
-          <div className="auth-security">
-            <ShieldCheck size={14} aria-hidden="true" /> Sua sessão fica protegida neste navegador.
-          </div>
         </div>
-        <footer className="auth-footer">
-          Owlwatch <span>Clareza para cada operação.</span>
-        </footer>
       </section>
     </main>
   );

@@ -1,35 +1,52 @@
 import { useState, type FormEvent } from 'react';
+import { PageSkeleton, ServicesSkeleton } from './Skeleton';
 import { ExportButton } from './ExportButton';
+import { ServiceRows } from './ServiceRows';
 import { AvailabilityPanel } from './Availability';
 import { useFormFocus } from '../../components/accessibility';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ops, mutate, type Service } from '../../lib/operations';
 import {
+  Beacon,
   Button,
   Change,
   Chart,
   date,
   Empty,
+  environmentNames,
   errorNames,
   ErrorNotice,
   Feedback,
   format,
   Heading,
-  LoadingState,
   MetricCards,
   Panel,
   Status,
   useAction,
 } from './common';
+/** Uma frase sobre o estado geral, na ordem do que mais pede atenção. */
+export function summary(services: Service[]) {
+  if (!services.length) return 'Acompanhe se seus sites e APIs estão respondendo.';
+  const count = (...states: string[]) => services.filter((s) => states.includes(s.status)).length;
+  const down = count('DOWN'),
+    slow = count('DEGRADED', 'RECOVERING'),
+    unknown = count('UNKNOWN');
+  if (down) return `${down} ${down === 1 ? 'serviço fora do ar' : 'serviços fora do ar'} agora.`;
+  if (slow) return `${slow} ${slow === 1 ? 'serviço pede' : 'serviços pedem'} atenção.`;
+  if (unknown)
+    return `${unknown} ${unknown === 1 ? 'serviço está' : 'serviços estão'} sem checagem recente.`;
+  if (count('PAUSED') === services.length) return 'Todos os monitoramentos estão pausados.';
+  return 'Tudo respondendo normalmente.';
+}
 export function Services({ canEdit }: { canEdit: boolean }) {
   const [editing, setEditing] = useState<Service | null | undefined>(undefined);
   const data = useQuery({ queryKey: ['ops', 'services'], queryFn: ops.services });
   return (
     <>
       <Heading
-        title="Serviços monitorados"
-        description="Destinos autorizados, políticas claras e histórico de cada verificação."
+        title="Serviços"
+        description={data.data ? summary(data.data) : 'Buscando as últimas checagens…'}
       >
         {canEdit && <Button onClick={() => setEditing(null)}>Cadastrar serviço</Button>}
       </Heading>
@@ -37,51 +54,23 @@ export function Services({ canEdit }: { canEdit: boolean }) {
         <ServiceEditor service={editing} close={() => setEditing(undefined)} />
       )}
       {data.isPending ? (
-        <LoadingState />
+        <ServicesSkeleton />
       ) : data.isError ? (
         <ErrorNotice>{data.error.message}</ErrorNotice>
       ) : (
-        <Panel title="Catálogo de serviços">
-          <div className="table-scroll" tabIndex={0}>
-            <table>
-              <caption className="sr-only">Catálogo de serviços</caption>
-              <thead>
-                <tr>
-                  <th>Nome</th>
-                  <th>Ambiente</th>
-                  <th>Estado</th>
-                  <th>Responsável</th>
-                  <th>Intervalo</th>
-                  {canEdit && <th>Ações</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {data.data.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <Link to={'/services/' + s.id}>{s.name}</Link>
-                      <small className="op-cell-note">{s.tags}</small>
-                    </td>
-                    <td>{s.environment}</td>
-                    <td>
-                      <Status value={s.status} />
-                    </td>
-                    <td>{s.ownerName || '—'}</td>
-                    <td>{s.intervalSeconds} s</td>
-                    {canEdit && (
-                      <td>
-                        <Button variant="ghost" onClick={() => setEditing(s)}>
-                          Editar {s.name}
-                        </Button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!data.data.length && <Empty>Ainda não há serviços cadastrados nesta organização.</Empty>}
-        </Panel>
+        <section className="panel" aria-label="Catálogo de serviços">
+          <ServiceRows
+            services={data.data}
+            label="Serviços cadastrados"
+            onEdit={canEdit ? setEditing : undefined}
+          />
+          {!data.data.length && (
+            <Empty>
+              Nenhum serviço ainda.
+              {canEdit && ' Cadastre o primeiro site ou API que você quer acompanhar.'}
+            </Empty>
+          )}
+        </section>
       )}
     </>
   );
@@ -141,9 +130,9 @@ function ServiceEditor({ service, close }: { service: Service | null; close: () 
         <label>
           Ambiente
           <select name="environment" defaultValue={service?.environment ?? 'STAGING'}>
-            <option>PRODUCTION</option>
-            <option>STAGING</option>
-            <option>DEVELOPMENT</option>
+            <option value="PRODUCTION">Produção</option>
+            <option value="STAGING">Homologação</option>
+            <option value="DEVELOPMENT">Desenvolvimento</option>
           </select>
         </label>
         <label className="op-full">
@@ -177,9 +166,9 @@ function ServiceEditor({ service, close }: { service: Service | null; close: () 
         <label>
           Criticidade
           <select name="criticality" defaultValue={service?.criticality ?? 'HIGH'}>
-            <option>LOW</option>
-            <option>MEDIUM</option>
-            <option>HIGH</option>
+            <option value="LOW">Baixa</option>
+            <option value="MEDIUM">Média</option>
+            <option value="HIGH">Alta</option>
           </select>
         </label>
         {[
@@ -287,7 +276,7 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
       navigate('/services', { replace: true });
     },
   });
-  if (data.isPending) return <LoadingState />;
+  if (data.isPending) return <PageSkeleton metrics />;
   if (data.isError) return <ErrorNotice>{data.error.message}</ErrorNotice>;
   const s = data.data.service,
     slo = data.data.slo;
@@ -295,7 +284,8 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
     <>
       <Heading
         title={s.name}
-        description={`${s.environment} · ${s.ownerName || 'Sem responsável'} · ${s.endpoint}`}
+        description={s.endpoint}
+        beacon={<Beacon status={s.status} beat={s.lastCheckAt} large />}
       >
         <div className="op-form-actions">
           <select
@@ -352,7 +342,10 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
       <Feedback mutation={enabled} />
       {editing && <ServiceEditor service={s} close={() => setEditing(false)} />}
       <p className="op-inline-state">
-        <Status value={s.status} /> Última coleta: {date(s.lastCheckAt)}
+        <Status value={s.status} />
+        <span>Última checagem: {date(s.lastCheckAt)}</span>
+        <span>{environmentNames[s.environment] ?? s.environment}</span>
+        {s.ownerName && <span>Responsável: {s.ownerName}</span>}
       </p>
       <MetricCards metrics={data.data.metrics} />
       <Panel title="Latência e observações">

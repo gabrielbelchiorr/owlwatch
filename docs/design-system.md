@@ -4,22 +4,32 @@ Definido antes da implementação das telas. A direção sóbria permanece nas t
 
 ## Direção
 
-Uma mesa de operação discreta: carvão azulado, menta como ação primária, linhas finas e tipografia clara. Sem gradientes, brilho, emojis ou animação contínua. Ícone de pulso próprio construído com SVG; ícones funcionais Lucide, sem imagens de terceiros.
+Vigília noturna: tinta azulada ao fundo e luz de lua para ação e foco. Verde, âmbar e vermelho pertencem só ao estado dos serviços; botões e links nunca usam essas cores. Sem rótulos em caixa alta acima dos títulos. Ícone de pulso próprio construído com SVG; ícones funcionais Lucide, sem imagens de terceiros.
 
 | Token | Valor | Uso |
 | --- | --- | --- |
-| `--canvas` | `#0c1017` | Fundo |
-| `--surface` | `#121822` | Cards |
-| `--surface-raised` | `#18212e` | Hover e inputs |
-| `--border` | `#2b3747` | Divisórias |
-| `--text` | `#edf2f8` | Texto principal |
-| `--muted` | `#a0aec0` | Texto secundário |
-| `--accent` | `#7dd3b0` | Ação e foco |
-| `--danger` | `#f4a0a8` | Erro |
-| `--warning` | `#f4cd83` | Atenção |
-| Raio | 8 / 12 / 16 px | Controles / cards / painéis |
+| `--canvas` | `#0b0d15` | Fundo |
+| `--surface` | `#11141e` | Cards |
+| `--surface-raised` | `#1a1e2b` | Hover e inputs |
+| `--border` | `#252a3a` | Divisórias |
+| `--text` | `#eceff8` | Texto principal |
+| `--muted` | `#9ea7bd` | Texto secundário |
+| `--action` | `#e7eaf6` | Botão principal |
+| `--accent` | `#aab8ff` | Links, foco e séries do gráfico |
+| `--ok` | `#6fd3a4` | Saudável |
+| `--danger` | `#ff8f98` | Erro |
+| `--warning` | `#f0bf6a` | Atenção |
+| Raio | 10 / 12 / 16 px | Controles / avisos / painéis |
 | Espaço | múltiplos de 4 px | Ritmo de layout |
-| Fonte | sistema sans-serif | Sem download ou serviço externo |
+| Fonte | Hanken Grotesk variável | Servida pelo próprio domínio (exigência da CSP); texto a partir de 12 px |
+
+## Pulso e movimento
+
+- **Pulso:** cada serviço mostra as últimas checagens reais. A altura compara latências do mesmo serviço, a cor é o resultado. A barra nova cresce ao chegar.
+- **Anel de status:** abre-se uma vez a cada checagem recebida; não pulsa em repouso.
+- **Navegação:** o marcador do menu desliza até a página atual e o conteúdo entra só com deslocamento, sem esmaecer o texto.
+- **Skeleton:** o carregamento usa a forma do conteúdo, aparece só após 150 ms e as barras do pulso ondulam até os dados chegarem.
+- Títulos recebem foco para o leitor de tela anunciar a página, mas não exibem contorno porque não são controles.
 
 ## Componentes e comportamento
 

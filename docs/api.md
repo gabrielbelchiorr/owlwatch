@@ -23,6 +23,7 @@ Base `/api/v1`. Sessão HttpOnly com cookie `OWLWATCH_SESSION`, mesma origem e C
 | `POST /services`, `PUT /services/{id}` | ADMIN/OPERATOR; payload do catálogo |
 | `POST /services/{id}/enabled` | ADMIN/OPERATOR; `{enabled}`; invalida lease |
 | `DELETE /services/{id}` | ADMIN; 204; remove checagens, incidentes, janelas e anotações; mantém a auditoria |
+| `GET /services/pulse` | Últimas 32 checagens de cada serviço (até 24 h), da mais antiga à mais nova |
 | `GET /services/{id}/checks?hours=24&page=0` | Até 100 resultados por página, período 1–168 h |
 | `GET/POST /services/{id}/windows`, `DELETE /services/{id}/windows/{window}` | Consulta ou agendamento/cancelamento, escrita ADMIN/OPERATOR |
 | `GET/POST /services/{id}/annotations` | Consulta ou anotação `{kind,message}`; escrita ADMIN/OPERATOR |

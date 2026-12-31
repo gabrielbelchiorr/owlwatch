@@ -26,6 +26,11 @@ public class ServicesController {
         return services.list(user.organizationId(), environment, status);
     }
 
+    @GetMapping("/pulse")
+    public Object pulse(@AuthenticationPrincipal SessionUser user) {
+        return services.pulse(user.organizationId());
+    }
+
     @GetMapping("/{id}")
     public Object get(@AuthenticationPrincipal SessionUser user, @PathVariable UUID id) {
         return services.get(user.organizationId(), id);

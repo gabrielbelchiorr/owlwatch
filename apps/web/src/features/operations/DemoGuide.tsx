@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { ListSkeleton } from './Skeleton';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { mutate, ops, type Check, type Incident, type Service } from '../../lib/operations';
-import { Button, Heading, Panel, ErrorNotice, LoadingState, Status } from './common';
+import { Button, Heading, Panel, ErrorNotice, Status } from './common';
 
 export function demoEvidence(checks: Check[], incidents: Incident[]) {
   return [
@@ -126,7 +127,7 @@ export function DemoGuide({ admin }: { admin: boolean }) {
         description="Um roteiro baseado nas checagens e nos incidentes reais do laboratório."
       />
       {config.isPending ? (
-        <LoadingState />
+        <ListSkeleton />
       ) : config.error ? (
         <ErrorNotice>{config.error.message}</ErrorNotice>
       ) : !config.data.demoEnabled ? (
