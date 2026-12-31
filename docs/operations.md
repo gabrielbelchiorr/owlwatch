@@ -45,7 +45,7 @@ O envio sai do servidor para `discord.com`, `discordapp.com` ou `hooks.slack.com
 6. Demo pública somente leitura com alvos fixos; sem dados reais ou controles de caos expostos ao visitante.
 7. Monitor externo e canal de plantão definidos para detectar queda do host inteiro.
 
-Os testes e ensaios que realmente ocorreram neste sandbox estão em `validation.md`. Configuração preparada não significa recurso contratado nem aplicação publicada.
+Os testes e ensaios executados ficam registrados no CI. Configuração preparada não significa recurso contratado nem aplicação publicada.
 
 
 ## Ensaio descartável de interrupções
@@ -60,4 +60,4 @@ O script usa `compose.fault-test.yaml`, cria um projeto de nome aleatório com b
 
 Asserções: matar API com lease em andamento; exigir novo login após reinício; observar retomada após expiração do lease; preservar mensagem pendente na outbox; parar banco e observar readiness 503; reiniciar banco e comprovar novas checagens e ausência de duplicatas. SMTP fica desabilitado nesse ensaio: persistência da outbox não significa e-mail enviado.
 
-O teste pode levar alguns minutos, incluindo build e espera pelo lease de 45 segundos. O CI preparado executa o mesmo ensaio e anexa o JSON de resultado. A execução realmente realizada neste ambiente é descrita em validation-2026-11-04.md; execução nativa e execução Docker são evidências distintas.
+O teste pode levar alguns minutos, incluindo build e espera pelo lease de 45 segundos. O CI executa o mesmo ensaio e anexa o JSON de resultado.

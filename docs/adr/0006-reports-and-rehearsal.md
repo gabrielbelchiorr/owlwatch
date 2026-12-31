@@ -1,6 +1,6 @@
 # ADR 0006 · Exportação, revisão e ensaio de recuperação
 
-Status: implementado; evidências da rodada em validation-2026-11-04.md.
+Status: implementado.
 
 ## Exportações
 

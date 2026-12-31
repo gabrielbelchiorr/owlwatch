@@ -68,7 +68,7 @@ O histórico de revisões técnicas (o que foi encontrado, corrigido e por quê)
 - Micrometer, logs ECS/correlação, Prometheus autenticado por credencial de máquina e Grafana provisionado. Administrador de equipe não tem acesso à telemetria global.
 - Agregação horária e retenção, scripts de backup/restauração isolada, pipeline CI e testes Java, PostgreSQL e navegador.
 
-Veja [feature-matrix.md](docs/feature-matrix.md) para a situação de implementação, validação e limites de cada grupo. Resultados atuais estão em [validation-2026-11-04.md](docs/validation-2026-11-04.md), com histórico em [validation.md](docs/validation.md); arquivos de configuração presentes não equivalem a deploy realizado.
+Veja [feature-matrix.md](docs/feature-matrix.md) para a situação de implementação, validação e limites de cada grupo. Os resultados dos testes estão nas [execuções do CI](https://github.com/gabrielbelchiorr/owlwatch/actions/workflows/ci.yml); arquivos de configuração presentes não equivalem a deploy realizado.
 
 ## Stack e arquitetura
 
@@ -138,7 +138,7 @@ Para incluir o cenário operacional E2E: subir API com profile demo, simulador e
 ## Documentação
 
 - [Arquitetura e decisões](docs/architecture.md), [dados](docs/data-model.md), [ADRs](docs/adr/0001-modular-monolith.md), [auditoria de 09/11](docs/audit-2026-11-09.md).
-- [API](docs/api.md), [segurança](docs/security.md), [testes](docs/testing.md), [evidências](docs/validation.md).
+- [API](docs/api.md), [segurança](docs/security.md), [testes](docs/testing.md).
 - [Demonstração](docs/demo.md), [operação](docs/operations.md), [roadmap](docs/roadmap.md).
 
 Swagger é restrito a ADMIN e só habilitado em dev: `/swagger-ui/index.html`. Login/logout são filtros Spring Security e estão descritos no contrato HTTP.
@@ -146,3 +146,7 @@ Swagger é restrito a ADMIN e só habilitado em dev: `/swagger-ui/index.html`. L
 ## Publicação
 
 O código é público neste repositório e o CI valida cada push. Não há instância hospedada: o ambiente completo sobe localmente com Docker Compose, como descrito acima. Os overlays de demonstração e observabilidade são configuração de laboratório, não de produção; os requisitos antes de uma publicação real (HTTPS, SMTP, egress filtrado, usuário de migração separado) estão em [docs/operations.md](docs/operations.md) e no [roadmap](docs/roadmap.md).
+
+## Licença
+
+[MIT](LICENSE).

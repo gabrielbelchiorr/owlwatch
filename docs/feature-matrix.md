@@ -1,6 +1,6 @@
 # Matriz de recursos · incremento operacional
 
-Os recursos abaixo foram implementados no código. O estado de execução no ambiente desta entrega fica em `validation.md`; dependências externas e limites continuam explícitos.
+Os recursos abaixo foram implementados no código. A execução dos testes fica registrada no CI; dependências externas e limites continuam explícitos.
 
 | Grupo | Entregue | Limite importante |
 | --- | --- | --- |
@@ -37,8 +37,6 @@ Fora do escopo desta versão: redes internas arbitrárias, monitoramento autenti
 | Demonstração guiada | Etapas por dados reais; controle ADMIN do alvo fixo | Cenário completo em desktop/mobile; não ignora manutenção nem inventa eventos |
 | Acessibilidade | Foco de SPA/formulário, menu mobile, regiões/tabelas e gráfico | Axe e teclado passaram nos estados testados; leitor de tela/iOS reais pendentes |
 | Recuperação operacional | API abruptamente encerrada, lease, outbox e banco interrompido | Roteiro passou nativamente no PostgreSQL 17.11; Docker/CI preparados |
-
-Evidências atuais: [validation-2026-11-04.md](validation-2026-11-04.md).
 
 
 ## Incrementos de 09/11 (auditoria)
