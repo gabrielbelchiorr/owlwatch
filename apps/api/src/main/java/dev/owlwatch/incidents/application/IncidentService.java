@@ -46,9 +46,9 @@ public class IncidentService {
             UUID service,
             String name,
             String status,
-            int failures,
-            int degraded,
-            int successes,
+            boolean down,
+            boolean slow,
+            boolean recovered,
             String cause) {
         var active =
                 db.queryForList(
@@ -62,8 +62,8 @@ public class IncidentService {
                                 Boolean.class,
                                 org,
                                 service));
-        if (active.isEmpty() && !maintenance && (failures >= 3 || degraded >= 3)) {
-            String severity = failures >= 3 ? "CRITICAL" : "WARNING";
+        if (active.isEmpty() && !maintenance && (down || slow)) {
+            String severity = down ? "CRITICAL" : "WARNING";
             String deploy = changes.recentDeployHint(org, service);
             if (reopen(org, service, name, severity, cause + deploy)) return;
             UUID id = UUID.randomUUID();
@@ -92,16 +92,11 @@ public class IncidentService {
             var incident = active.getFirst();
             UUID id = (UUID) incident.get("id");
             boolean manual = "MANUAL".equals(incident.get("source"));
-            if (successes >= 2 && !manual) {
+            if (recovered && !manual) {
                 db.update(
-                        "update incidents set status='RESOLVED',resolved_at=now(),resolution_note='Recuperação automática: dois sucessos consecutivos.' where id=?",
+                        "update incidents set status='RESOLVED',resolved_at=now(),resolution_note='Recuperação automática confirmada pelas checagens.' where id=?",
                         id);
-                event(
-                        org,
-                        id,
-                        null,
-                        "RECOVERED",
-                        "Recuperação confirmada por duas checagens saudáveis.");
+                event(org, id, null, "RECOVERED", "Recuperação confirmada pelas checagens.");
                 notifications.publish(
                         org,
                         service,
@@ -110,7 +105,7 @@ public class IncidentService {
                         "Recuperado: " + name,
                         "Serviço voltou a responder dentro dos limites.",
                         link(id));
-            } else if (failures >= 3 && !"CRITICAL".equals(incident.get("severity"))) {
+            } else if (down && !"CRITICAL".equals(incident.get("severity"))) {
                 db.update("update incidents set severity='CRITICAL' where id=?", id);
                 event(
                         org,
@@ -148,7 +143,7 @@ public class IncidentService {
         int count = ((Number) incident.get("reopened_count")).intValue() + 1;
         String effective = "CRITICAL".equals(incident.get("severity")) ? "CRITICAL" : severity;
         db.update(
-                "update incidents set status='OPEN',resolved_at=null,resolution_note='',acknowledged_at=null,acknowledged_by=null,severity=?,reopened_count=? where id=?",
+                "update incidents set status='OPEN',resolved_at=null,resolution_note='',acknowledged_at=null,acknowledged_by=null,evidence='',severity=?,reopened_count=? where id=?",
                 effective,
                 count,
                 id);

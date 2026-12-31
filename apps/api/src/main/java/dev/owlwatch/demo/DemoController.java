@@ -106,7 +106,10 @@ public class DemoController {
                                 "1. Conferir o histórico.\n2. Identificar se a falha é de latência, HTTP ou conexão.\n3. Aguardar recuperação do cenário isolado.\n4. Registrar a revisão.",
                                 99,
                                 true,
-                                false));
+                                false,
+                                null,
+                                null,
+                                null));
             }
         });
         long version =

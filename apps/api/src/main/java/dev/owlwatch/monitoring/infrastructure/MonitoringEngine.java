@@ -18,12 +18,15 @@ public class MonitoringEngine {
     private final CheckCoordinator coordinator;
     private final SafeHttpProbe probe;
     private final MeterRegistry metrics;
+    private final Connectivity connectivity;
     private final boolean enabled;
     private final Semaphore permits = new Semaphore(CONCURRENCY);
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
     private volatile long lastTick = System.currentTimeMillis();
+
     /** Não reivindica novas checagens (desligamento em andamento). */
     private volatile boolean draining;
+
     /** Checagens foram interrompidas: seus resultados não descrevem o serviço. */
     private volatile boolean aborting;
 
@@ -31,10 +34,12 @@ public class MonitoringEngine {
             CheckCoordinator coordinator,
             SafeHttpProbe probe,
             MeterRegistry metrics,
+            Connectivity connectivity,
             @Value("${owlwatch.engine-enabled:true}") boolean enabled) {
         this.coordinator = coordinator;
         this.probe = probe;
         this.metrics = metrics;
+        this.connectivity = connectivity;
         this.enabled = enabled;
         metrics.gauge("owlwatch.engine.inflight", permits, p -> CONCURRENCY - p.availablePermits());
         metrics.gauge(
@@ -75,7 +80,12 @@ public class MonitoringEngine {
                             task.timeout(),
                             task.threshold(),
                             task.expected(),
-                            task.content());
+                            task.content(),
+                            task.contentAbsent());
+            // Sem internet neste computador, todos os sites pareceriam fora do ar ao mesmo tempo.
+            if (result.networkFailure()
+                    && !task.endpoint().equals("demo:checkout")
+                    && connectivity.offline()) result = ProbeResult.failure("LOCAL_NETWORK");
             String outcome;
             if (!recordable(result, aborting)) {
                 // Um problema do próprio motor não pode abrir incidente nem consumir o SLO do
@@ -116,9 +126,9 @@ public class MonitoringEngine {
     }
 
     /**
-     * Desligamento gracioso: para de reivindicar, espera as checagens em andamento (o timeout máximo
-     * é 10 s) e só então interrompe. Checagens interrompidas são descartadas, não gravadas como
-     * falha. Este bean é destruído antes do {@link SafeHttpProbe}, do qual depende.
+     * Desligamento gracioso: para de reivindicar, espera as checagens em andamento (o timeout
+     * máximo é 10 s) e só então interrompe. Checagens interrompidas são descartadas, não gravadas
+     * como falha. Este bean é destruído antes do {@link SafeHttpProbe}, do qual depende.
      */
     @jakarta.annotation.PreDestroy
     void close() {

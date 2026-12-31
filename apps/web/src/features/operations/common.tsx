@@ -20,6 +20,9 @@ export function duration(seconds: number | null | undefined) {
   if (hours < 48) return `${hours} h ${String(minutes % 60).padStart(2, '0')} min`;
   return `${Math.floor(hours / 24)} d ${hours % 24} h`;
 }
+/** Prazos longos em dias; as horas só importam nos últimos. */
+export const daysLeft = (seconds: number) =>
+  seconds >= 172800 ? `${Math.floor(seconds / 86400)} dias` : duration(seconds);
 /** Rótulos de evento são substantivos para não colidir com os nomes de estado (Reconhecido...). */
 export const eventNames: Record<string, string> = {
   OPENED: 'Abertura',
@@ -58,6 +61,14 @@ export const errorNames: Record<string, string> = {
   TLS_ERROR: 'Falha na conexão segura (TLS)',
   DESTINATION_BLOCKED: 'Destino não permitido',
   CONNECTION_ERROR: 'Não foi possível conectar',
+  CONNECTION_REFUSED: 'O servidor recusou a conexão',
+  NO_RECORD: 'O domínio não tem registros desse tipo',
+  DNS_ERROR: 'O endereço não foi encontrado no DNS',
+  CONTENT_FORBIDDEN: 'Apareceu um trecho que não deveria estar na página',
+  HEARTBEAT_MISSED: 'A tarefa não deu sinal no prazo',
+  HEARTBEAT_FAILED: 'A tarefa avisou que falhou',
+  LOCAL_NETWORK: 'A internet deste computador está fora',
+  PROBE_CAPACITY: 'Muitas checagens ao mesmo tempo; tente de novo',
 };
 export const deliveryNames: Record<string, string> = {
   PENDING: 'Na fila',
@@ -81,11 +92,11 @@ export function Change({ change }: { change: Annotation }) {
     </article>
   );
 }
-export function Status({ value }: { value: string }) {
+export function Status({ value, label }: { value: string; label?: string }) {
   return (
-    <span className={`op-status status-${value.toLowerCase()}`}>
+    <span className={`op-status status-${label ? 'warning' : value.toLowerCase()}`}>
       <span className="tiny-dot" />
-      {statusNames[value] ?? value}
+      {label ?? statusNames[value] ?? value}
     </span>
   );
 }
@@ -238,14 +249,18 @@ export function useLiveRefresh() {
   }, [client]);
   return connected;
 }
-export function MetricCards({ metrics }: { metrics: Metrics }) {
+export function MetricCards({ metrics, latency = true }: { metrics: Metrics; latency?: boolean }) {
   return (
-    <div className="op-metrics">
+    <div className={latency ? 'op-metrics' : 'op-metrics op-metrics-4'}>
       {[
         ['Sucesso das checagens', format(metrics.successRate, '%')],
-        ['Latência p50', format(metrics.p50, ' ms')],
-        ['Latência p95', format(metrics.p95, ' ms')],
-        ['Timeouts', format(metrics.timeouts)],
+        ...(latency
+          ? [
+              ['Latência p50', format(metrics.p50, ' ms')],
+              ['Latência p95', format(metrics.p95, ' ms')],
+              ['Timeouts', format(metrics.timeouts)],
+            ]
+          : [['Falhas', format(metrics.failures)]]),
         ['Cobertura estimada', format(metrics.estimatedCoverage, '%')],
         ['Amostras', format(metrics.total)],
       ].map(([label, value]) => (

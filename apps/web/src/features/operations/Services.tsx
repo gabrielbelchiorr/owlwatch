@@ -1,10 +1,13 @@
-import { useState, type FormEvent } from 'react';
-import { PageSkeleton, ServicesSkeleton } from './Skeleton';
+import { useEffect, useState } from 'react';
+import { ListSkeleton, PageSkeleton, ServicesSkeleton } from './Skeleton';
 import { ExportButton } from './ExportButton';
 import { ServiceRows } from './ServiceRows';
 import { AvailabilityPanel } from './Availability';
-import { useFormFocus } from '../../components/accessibility';
-import { useNavigate, useParams } from 'react-router-dom';
+import { ServiceEditor } from './ServiceEditor';
+import { ImportServices } from './ImportServices';
+import { Timings } from './Probe';
+import { address, confirming, monitorKind } from '../../lib/monitors';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ops, mutate, type Service } from '../../lib/operations';
 import {
@@ -13,6 +16,7 @@ import {
   Change,
   Chart,
   date,
+  daysLeft,
   Empty,
   environmentNames,
   errorNames,
@@ -23,6 +27,7 @@ import {
   MetricCards,
   Panel,
   Status,
+  statusNames,
   useAction,
 } from './common';
 /** Uma frase sobre o estado geral, na ordem do que mais pede atenção. */
@@ -31,217 +36,155 @@ export function summary(services: Service[]) {
   const count = (...states: string[]) => services.filter((s) => states.includes(s.status)).length;
   const down = count('DOWN'),
     slow = count('DEGRADED', 'RECOVERING'),
-    unknown = count('UNKNOWN');
+    // Uma tarefa que nunca sinalizou ainda está sendo configurada.
+    unknown = services.filter(
+      (s) => s.status === 'UNKNOWN' && (s.lastCheckAt || s.endpoint !== 'heartbeat'),
+    ).length;
   if (down) return `${down} ${down === 1 ? 'serviço fora do ar' : 'serviços fora do ar'} agora.`;
+  const checking = services.filter(confirming).length;
   if (slow) return `${slow} ${slow === 1 ? 'serviço pede' : 'serviços pedem'} atenção.`;
+  if (checking)
+    return `Confirmando falha em ${checking} ${checking === 1 ? 'serviço' : 'serviços'}.`;
   if (unknown)
     return `${unknown} ${unknown === 1 ? 'serviço está' : 'serviços estão'} sem checagem recente.`;
   if (count('PAUSED') === services.length) return 'Todos os monitoramentos estão pausados.';
   return 'Tudo respondendo normalmente.';
 }
+const order: Record<string, number> = { DOWN: 0, DEGRADED: 1, RECOVERING: 2, UNKNOWN: 3, UP: 4 };
+const tagsOf = (s: Service) =>
+  s.tags
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
 export function Services({ canEdit }: { canEdit: boolean }) {
-  const [editing, setEditing] = useState<Service | null | undefined>(undefined);
+  const { state } = useLocation() as { state: { endpoint?: string } | null };
+  const navigate = useNavigate();
+  const [suggested] = useState(state?.endpoint);
+  // O endereço vale uma vez: recarregar a página não deve reabrir o formulário.
+  useEffect(() => {
+    if (state?.endpoint) void navigate('.', { replace: true, state: null });
+  }, [state, navigate]);
+  const [editing, setEditing] = useState<Service | null | undefined>(
+    canEdit && suggested ? null : undefined,
+  );
+  const [importing, setImporting] = useState(false);
+  const [search, setSearch] = useState(''),
+    [status, setStatus] = useState(''),
+    [tag, setTag] = useState(''),
+    [sort, setSort] = useState('added');
   const data = useQuery({ queryKey: ['ops', 'services'], queryFn: ops.services });
+  const all = data.data ?? [];
+  const tags = [...new Set(all.flatMap(tagsOf))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const query = search.trim().toLowerCase();
+  const shown = all.filter(
+    (s) =>
+      (!query || `${s.name} ${s.endpoint} ${s.tags}`.toLowerCase().includes(query)) &&
+      (!status || s.status === status) &&
+      (!tag || tagsOf(s).includes(tag)),
+  );
+  if (sort === 'name') shown.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  if (sort === 'status') shown.sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
   return (
     <>
       <Heading
         title="Serviços"
         description={data.data ? summary(data.data) : 'Buscando as últimas checagens…'}
       >
-        {canEdit && <Button onClick={() => setEditing(null)}>Cadastrar serviço</Button>}
+        {canEdit && (
+          <div className="op-form-actions">
+            <Button variant="secondary" onClick={() => setImporting(!importing)}>
+              Importar vários
+            </Button>
+            <Button onClick={() => setEditing(null)}>Cadastrar serviço</Button>
+          </div>
+        )}
       </Heading>
+      {importing && <ImportServices close={() => setImporting(false)} />}
       {editing !== undefined && (
-        <ServiceEditor service={editing} close={() => setEditing(undefined)} />
+        <ServiceEditor
+          key={editing?.id ?? 'new'}
+          service={editing}
+          endpoint={suggested}
+          close={() => setEditing(undefined)}
+        />
       )}
       {data.isPending ? (
         <ServicesSkeleton />
       ) : data.isError ? (
         <ErrorNotice>{data.error.message}</ErrorNotice>
       ) : (
-        <section className="panel" aria-label="Catálogo de serviços">
-          <ServiceRows
-            services={data.data}
-            label="Serviços cadastrados"
-            onEdit={canEdit ? setEditing : undefined}
-          />
-          {!data.data.length && (
-            <Empty>
-              Nenhum serviço ainda.
-              {canEdit && ' Cadastre o primeiro site ou API que você quer acompanhar.'}
-            </Empty>
+        <>
+          {all.length > 1 && (
+            <div className="op-toolbar">
+              <input
+                type="search"
+                aria-label="Buscar serviço"
+                placeholder="Buscar por nome, endereço ou tag"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <select
+                aria-label="Filtrar por estado"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="">Todos os estados</option>
+                {['UP', 'DOWN', 'DEGRADED', 'RECOVERING', 'UNKNOWN', 'PAUSED'].map((v) => (
+                  <option key={v} value={v}>
+                    {statusNames[v]}
+                  </option>
+                ))}
+              </select>
+              {!!tags.length && (
+                <select
+                  aria-label="Filtrar por tag"
+                  value={tag}
+                  onChange={(e) => setTag(e.target.value)}
+                >
+                  <option value="">Todas as tags</option>
+                  {tags.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              )}
+              <select aria-label="Ordenar" value={sort} onChange={(e) => setSort(e.target.value)}>
+                <option value="added">Ordem de cadastro</option>
+                <option value="status">Problemas primeiro</option>
+                <option value="name">Nome</option>
+              </select>
+            </div>
           )}
-        </section>
+          <section className="panel" aria-label="Catálogo de serviços">
+            <ServiceRows
+              services={shown}
+              label="Serviços cadastrados"
+              onEdit={canEdit ? setEditing : undefined}
+            />
+            {!shown.length && (
+              <Empty>
+                {all.length ? (
+                  'Nenhum serviço com esses filtros.'
+                ) : (
+                  <>
+                    Nenhum serviço ainda.
+                    {canEdit && ' Cadastre o primeiro site ou API que você quer acompanhar.'}
+                  </>
+                )}
+              </Empty>
+            )}
+          </section>
+        </>
       )}
     </>
   );
 }
-function ServiceEditor({ service, close }: { service: Service | null; close: () => void }) {
-  const focus = useFormFocus();
-  const client = useQueryClient();
-  const save = useMutation({
-    mutationFn: (body: Omit<Service, 'id' | 'status' | 'lastCheckAt'>) =>
-      ops.save(body, service?.id),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ['ops'] });
-      close();
-    },
-  });
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget),
-      str = (k: string) => String(f.get(k) ?? '');
-    save.mutate({
-      name: str('name'),
-      description: str('description'),
-      endpoint: str('endpoint'),
-      environment: str('environment'),
-      ownerName: str('ownerName'),
-      tags: str('tags'),
-      criticality: str('criticality'),
-      intervalSeconds: +str('intervalSeconds'),
-      timeoutMs: +str('timeoutMs'),
-      latencyThresholdMs: +str('latencyThresholdMs'),
-      expectedStatus: +str('expectedStatus'),
-      expectedContent: str('expectedContent'),
-      runbook: str('runbook'),
-      sloTarget: +str('sloTarget'),
-      enabled: f.has('enabled'),
-      publicVisible: f.has('publicVisible'),
-    });
-  }
+function Expiry({ label, at }: { label: string; at: string }) {
+  const left = (Date.parse(at) - Date.now()) / 1000;
   return (
-    <Panel title={service ? 'Editar serviço' : 'Novo serviço'}>
-      <form
-        ref={focus}
-        className="op-form op-form-grid"
-        onSubmit={submit}
-        key={service?.id ?? 'new'}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            close();
-          }
-        }}
-      >
-        <label>
-          Nome
-          <input name="name" required maxLength={100} defaultValue={service?.name} />
-        </label>
-        <label>
-          Ambiente
-          <select name="environment" defaultValue={service?.environment ?? 'STAGING'}>
-            <option value="PRODUCTION">Produção</option>
-            <option value="STAGING">Homologação</option>
-            <option value="DEVELOPMENT">Desenvolvimento</option>
-          </select>
-        </label>
-        <label className="op-full">
-          Endpoint autorizado
-          <input
-            name="endpoint"
-            required
-            maxLength={2048}
-            placeholder="https://servico.autorizado.com/health ou demo:checkout"
-            defaultValue={service?.endpoint}
-          />
-          <small>
-            Apenas portas padrão, sem credenciais nem query string. O host precisa estar aprovado
-            pelo operador (ou o modo internet pública estar ativo) e resolver para IPs públicos.
-            demo:checkout exige o ambiente de demonstração.
-          </small>
-        </label>
-        <label>
-          Responsável
-          <input name="ownerName" maxLength={100} defaultValue={service?.ownerName} />
-        </label>
-        <label>
-          Tags
-          <input
-            name="tags"
-            maxLength={250}
-            placeholder="api,pagamentos"
-            defaultValue={service?.tags}
-          />
-        </label>
-        <label>
-          Criticidade
-          <select name="criticality" defaultValue={service?.criticality ?? 'HIGH'}>
-            <option value="LOW">Baixa</option>
-            <option value="MEDIUM">Média</option>
-            <option value="HIGH">Alta</option>
-          </select>
-        </label>
-        {[
-          { key: 'intervalSeconds', label: 'Intervalo (segundos)', value: 30, min: 5, max: 3600 },
-          { key: 'timeoutMs', label: 'Timeout total (ms)', value: 2500, min: 500, max: 10000 },
-          {
-            key: 'latencyThresholdMs',
-            label: 'Limite de latência (ms)',
-            value: 500,
-            min: 1,
-            max: 10000,
-          },
-          { key: 'expectedStatus', label: 'HTTP esperado', value: 200, min: 200, max: 299 },
-          { key: 'sloTarget', label: 'Meta de sucesso (%)', value: 99, min: 90, max: 99.99 },
-        ].map((v) => (
-          <label key={v.key}>
-            {v.label}
-            <input
-              name={v.key}
-              type="number"
-              required
-              min={v.min}
-              max={v.max}
-              step={v.key === 'sloTarget' ? '0.01' : '1'}
-              defaultValue={service ? String(service[v.key as keyof Service]) : v.value}
-            />
-          </label>
-        ))}
-        <label className="op-full">
-          Conteúdo esperado na resposta
-          <input
-            name="expectedContent"
-            maxLength={200}
-            placeholder="Opcional: trecho exato, sem dados sensíveis"
-            defaultValue={service?.expectedContent}
-          />
-        </label>
-        <label className="op-full">
-          Descrição
-          <textarea name="description" maxLength={1000} defaultValue={service?.description} />
-        </label>
-        <label className="op-full">
-          Runbook de investigação
-          <textarea
-            name="runbook"
-            maxLength={10000}
-            placeholder="Como investigar, recuperar e confirmar a recuperação"
-            defaultValue={service?.runbook}
-          />
-        </label>
-        <label className="op-check">
-          <input name="enabled" type="checkbox" defaultChecked={service?.enabled ?? true} />{' '}
-          Monitoramento ativo
-        </label>
-        <label className="op-check">
-          <input
-            name="publicVisible"
-            type="checkbox"
-            defaultChecked={service?.publicVisible ?? false}
-          />{' '}
-          Permitir nome/status na página pública
-        </label>
-        <div className="op-full op-form-actions">
-          <Button type="submit" pending={save.isPending}>
-            Salvar serviço
-          </Button>
-          <Button variant="ghost" type="button" onClick={close}>
-            Cancelar
-          </Button>
-        </div>
-        {save.error && <ErrorNotice>{save.error.message}</ErrorNotice>}
-      </form>
-    </Panel>
+    <>
+      <dt>{label}</dt>
+      <dd title={date(at)}>{left > 0 ? `vence em ${daysLeft(left)}` : `venceu em ${date(at)}`}</dd>
+    </>
   );
 }
 export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; admin?: boolean }) {
@@ -268,6 +211,7 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
       mutate(`/api/v1/services/${id}/windows/${windowId}`, undefined, 'DELETE'),
     onSuccess: () => void client.invalidateQueries({ queryKey: ['ops'] }),
   });
+  const checkNow = useMutation({ mutationFn: () => ops.checkNow(id) });
   const remove = useMutation({
     mutationFn: () => ops.deleteService(id),
     onSuccess: () => {
@@ -279,12 +223,15 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
   if (data.isPending) return <PageSkeleton metrics />;
   if (data.isError) return <ErrorNotice>{data.error.message}</ErrorNotice>;
   const s = data.data.service,
-    slo = data.data.slo;
+    slo = data.data.slo,
+    kind = monitorKind(s.endpoint),
+    latest = page === 0 ? checks.data?.[0] : undefined,
+    certificate = data.data.certificateExpiresAt[0]?.certificateExpiresAt;
   return (
     <>
       <Heading
         title={s.name}
-        description={s.endpoint}
+        description={kind === 'site' ? s.endpoint : address(s.endpoint)}
         beacon={<Beacon status={s.status} beat={s.lastCheckAt} large />}
       >
         <div className="op-form-actions">
@@ -302,6 +249,15 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
           </select>
           {canEdit && (
             <>
+              {kind !== 'heartbeat' && s.enabled && (
+                <Button
+                  variant="secondary"
+                  pending={checkNow.isPending}
+                  onClick={() => checkNow.mutate()}
+                >
+                  Verificar agora
+                </Button>
+              )}
               <Button variant="secondary" onClick={() => setEditing(!editing)}>
                 Editar
               </Button>
@@ -340,20 +296,37 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
         </div>
       )}
       <Feedback mutation={enabled} />
+      {checkNow.error && <ErrorNotice>{checkNow.error.message}</ErrorNotice>}
+      {checkNow.isSuccess && (
+        <p role="status" className="op-success">
+          Checagem pedida. O resultado aparece aqui em instantes.
+        </p>
+      )}
       {editing && <ServiceEditor service={s} close={() => setEditing(false)} />}
       <p className="op-inline-state">
-        <Status value={s.status} />
-        <span>Última checagem: {date(s.lastCheckAt)}</span>
+        <Status value={s.status} label={confirming(s) ? 'Confirmando falha' : undefined} />
+        <span>
+          {kind === 'heartbeat' ? 'Último sinal' : 'Última checagem'}: {date(s.lastCheckAt)}
+        </span>
         <span>{environmentNames[s.environment] ?? s.environment}</span>
         {s.ownerName && <span>Responsável: {s.ownerName}</span>}
       </p>
-      <MetricCards metrics={data.data.metrics} />
-      <Panel title="Latência e observações">
-        <Chart
-          points={data.data.series}
-          deploys={data.data.annotations.filter((a) => a.kind === 'DEPLOY')}
-        />
-      </Panel>
+      <MetricCards metrics={data.data.metrics} latency={kind !== 'heartbeat'} />
+      {kind === 'heartbeat' ? (
+        canEdit && <HeartbeatPanel id={id} />
+      ) : (
+        <Panel title="Latência e observações">
+          <Chart
+            points={data.data.series}
+            deploys={data.data.annotations.filter((a) => a.kind === 'DEPLOY')}
+          />
+        </Panel>
+      )}
+      {latest?.connectMs != null && (
+        <Panel title="Onde o tempo foi gasto">
+          <Timings steps={latest} />
+        </Panel>
+      )}
       <div className="op-columns">
         <Panel title="Meta de confiabilidade">
           <dl className="op-dl">
@@ -375,13 +348,18 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
             Esta meta descreve checagens, não uptime contínuo.
           </p>
         </Panel>
-        <Panel title="Runbook e certificado">
+        <Panel title="Runbook e validades">
           <p className="op-pre">
             {s.runbook || 'Adicione instruções de investigação e recuperação ao editar o serviço.'}
           </p>
-          <p className="op-footnote">
-            Certificado observado: {date(data.data.certificateExpiresAt[0]?.certificateExpiresAt)}
-          </p>
+          {(certificate || s.domainExpiresAt) && (
+            <dl className="op-dl">
+              {certificate && <Expiry label="Certificado de segurança" at={certificate} />}
+              {s.domainExpiresAt && (
+                <Expiry label={`Domínio ${s.domainName}`} at={s.domainExpiresAt} />
+              )}
+            </dl>
+          )}
         </Panel>
       </div>
       <AvailabilityPanel serviceId={id} target={slo.target} />
@@ -544,5 +522,45 @@ export function ServiceDetail({ canEdit, admin = false }: { canEdit: boolean; ad
         )}
       </Panel>
     </>
+  );
+}
+
+/** Endereço secreto que a tarefa acessa ao terminar. */
+function HeartbeatPanel({ id }: { id: string }) {
+  const data = useQuery({ queryKey: ['ops', 'heartbeat', id], queryFn: () => ops.heartbeat(id) });
+  const [copied, setCopied] = useState(false);
+  if (!data.data)
+    return data.error ? <ErrorNotice>{data.error.message}</ErrorNotice> : <ListSkeleton />;
+  const url = `${window.location.origin}/api/v1/ping/${data.data.token}`;
+  return (
+    <Panel
+      title="Endereço do sinal"
+      action={
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void navigator.clipboard.writeText(url).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }
+        >
+          {copied ? 'Copiado' : 'Copiar endereço'}
+        </Button>
+      }
+    >
+      <p className="op-footnote">
+        Acesse este endereço no fim da tarefa. Quem o conhece pode enviar sinais, então trate-o como
+        uma senha.
+      </p>
+      <pre className="op-snippet">{url}</pre>
+      <details>
+        <summary>Exemplos de uso</summary>
+        <p className="field-hint">Linux ou macOS, avisando também quando a tarefa falha:</p>
+        <pre className="op-snippet">{`./backup.sh && curl -fsS ${url} || curl -fsS ${url}/fail`}</pre>
+        <p className="field-hint">Agendador de Tarefas do Windows (PowerShell):</p>
+        <pre className="op-snippet">{`Invoke-RestMethod ${url}`}</pre>
+      </details>
+    </Panel>
   );
 }

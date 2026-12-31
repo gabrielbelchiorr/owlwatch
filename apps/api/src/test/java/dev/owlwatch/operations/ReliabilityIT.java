@@ -70,7 +70,10 @@ class ReliabilityIT extends DatabaseTestSupport {
                 "Check logs",
                 99,
                 true,
-                false);
+                false,
+                null,
+                null,
+                null);
     }
 
     private CheckCoordinator.Task task() {
@@ -157,7 +160,9 @@ class ReliabilityIT extends DatabaseTestSupport {
         for (int i = 0; i < 3; i++) result(ProbeResult.failure("TIMEOUT"));
         result(healthy());
         result(healthy());
-        UUID id = db.queryForObject("select id from incidents where service_id=?", UUID.class, service);
+        UUID id =
+                db.queryForObject(
+                        "select id from incidents where service_id=?", UUID.class, service);
         assertThat(db.queryForObject("select status from incidents where id=?", String.class, id))
                 .isEqualTo("RESOLVED");
         for (int i = 0; i < 3; i++) result(ProbeResult.failure("TIMEOUT"));
@@ -209,7 +214,9 @@ class ReliabilityIT extends DatabaseTestSupport {
     void recoveringServiceCanBeResolvedManually() {
         for (int i = 0; i < 3; i++) result(ProbeResult.failure("TIMEOUT"));
         result(healthy());
-        UUID id = db.queryForObject("select id from incidents where service_id=?", UUID.class, service);
+        UUID id =
+                db.queryForObject(
+                        "select id from incidents where service_id=?", UUID.class, service);
         incidents.act(admin, id, "RESOLVE", "Rollback aplicado e verificado.", null);
         assertThat(db.queryForObject("select status from incidents where id=?", String.class, id))
                 .isEqualTo("RESOLVED");
@@ -238,7 +245,9 @@ class ReliabilityIT extends DatabaseTestSupport {
     @Test
     void assignmentTimelineShowsTheNameInsteadOfAnIdentifier() {
         for (int i = 0; i < 3; i++) result(ProbeResult.failure("TIMEOUT"));
-        UUID id = db.queryForObject("select id from incidents where service_id=?", UUID.class, service);
+        UUID id =
+                db.queryForObject(
+                        "select id from incidents where service_id=?", UUID.class, service);
         incidents.act(admin, id, "ASSIGN", null, admin.id());
         var detail = incidents.get(admin.organizationId(), id);
         assertThat(detail.get("assignedName")).isEqualTo("Ana Admin");
@@ -339,13 +348,13 @@ class ReliabilityIT extends DatabaseTestSupport {
         assertThat(month).containsEntry("total", 200L).containsEntry("healthy", 199L);
         assertThat((Double) month.get("successRate")).isCloseTo(99.5, within(0.001));
         assertThat((List<Map<String, Object>>) month.get("daily"))
-                .allSatisfy(d -> assertThat(d.get("day").toString()).matches("\\d{4}-\\d{2}-\\d{2}"));
+                .allSatisfy(
+                        d -> assertThat(d.get("day").toString()).matches("\\d{4}-\\d{2}-\\d{2}"));
         var quarter = reporting.availability(admin.organizationId(), service, 90);
         assertThat(quarter).containsEntry("total", 250L).containsEntry("healthy", 224L);
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> reporting.availability(admin.organizationId(), service, 7));
-        assertThat(reporting.availability(admin.organizationId(), service, 30))
-                .containsKey("from");
+        assertThat(reporting.availability(admin.organizationId(), service, 30)).containsKey("from");
     }
 
     @Test

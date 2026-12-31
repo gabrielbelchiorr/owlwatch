@@ -201,6 +201,202 @@
   }
 }
 
+.op-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.op-toolbar input,
+.check-form input {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+.op-toolbar select {
+  background-color: var(--surface);
+}
+.check-form {
+  display: flex;
+  gap: 10px;
+  max-width: 720px;
+  margin-bottom: 24px;
+}
+.check-form input {
+  min-height: 52px;
+  font-size: 17px;
+}
+.check-form .button {
+  min-width: 124px;
+  font-size: 15px;
+}
+.check-verdict {
+  padding: 26px 24px;
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+.check-verdict > * {
+  max-width: 100%;
+}
+.check-verdict h2 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.check-verdict .op-footnote {
+  margin: 0;
+}
+.check-verdict summary,
+.probe summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.check-verdict li {
+  margin-top: 6px;
+  color: var(--muted);
+}
+.check-recent {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.check-recent li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  min-width: 0;
+}
+.check-recent button,
+.link-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: 550;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.check-recent button:hover,
+.link-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.check-recent li > span:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+}
+.probe {
+  display: grid;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.probe .op-inline-state {
+  flex-wrap: wrap;
+}
+.probe .op-snippet {
+  max-height: 320px;
+  overflow: auto;
+}
+.timings {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 720px;
+}
+.timings li {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 16px;
+  color: var(--muted);
+}
+.timings strong {
+  color: var(--text);
+  font-weight: 550;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.timings-track {
+  display: block;
+  overflow: hidden;
+}
+.timings-track > span {
+  display: block;
+  height: 10px;
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.op-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.op-choice legend {
+  font-weight: 500;
+  margin-bottom: 7px;
+  padding: 0;
+}
+.op-form .op-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    border-color 0.18s,
+    background 0.18s;
+}
+.op-form .op-choice label:has(:checked) {
+  border-color: var(--accent);
+  background: var(--surface-raised);
+}
+.op-form .op-choice label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.op-form .op-choice input {
+  min-height: auto;
+  margin: 0;
+  accent-color: var(--accent);
+  outline: none;
+}
+.op-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.op-more > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 550;
+}
+.op-import-error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
 .op-panel {
   margin-block: 20px;
 }
@@ -359,6 +555,12 @@ select:focus {
 }
 .op-metrics {
   grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.op-metrics-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.op-pre + .op-dl {
+  margin-top: 18px;
 }
 .op-metric {
   display: flex;
@@ -666,6 +868,23 @@ td a:hover {
   }
 }
 @media (max-width: 760px) {
+  .op-toolbar select {
+    flex: 1 1 140px;
+  }
+  .timings li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .timings-track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .check-recent li {
+    flex-wrap: wrap;
+  }
+  .check-verdict {
+    padding: 20px 18px;
+  }
   .op-status-cards,
   .op-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));

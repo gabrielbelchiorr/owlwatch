@@ -22,7 +22,7 @@ A matriz por recurso está em [feature-matrix.md](feature-matrix.md); resultados
 5. **P1:** repetir SSRF/TLS/DNS e segurança na infraestrutura escolhida; medir carga sustentada e falha de banco/rede; configurar monitor externo e roteamento de alertas da infraestrutura.
 6. **P1:** executar auditoria de acessibilidade e ampliar testes dos formulários operacionais conforme mudanças de produto.
 7. **P1:** sessão e limites de acesso compartilhados no banco, para não deslogar todos a cada reinício e permitir mais de uma instância.
-8. **P2:** monitorar tarefas agendadas por sinal de vida (o job avisa que rodou; o silêncio vira incidente).
+8. **Concluído (31/12):** portas, DNS, tarefas agendadas por sinal de vida, vencimento de domínio, tempos por etapa e verificação avulsa ([ADR 0009](adr/0009-monitor-types.md)).
 9. **P2:** publicar demo controlada, gravar roteiro de três minutos e revisar texto de portfólio com resultados reais.
 
 Ficam para demanda futura: múltiplas regiões, escalas de plantão, monitoramento autenticado de terceiros, webhooks arbitrários, faturamento e operação distribuída. Cada um exige requisitos e revisão de custo/risco próprios.

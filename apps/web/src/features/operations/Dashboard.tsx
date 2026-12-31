@@ -85,6 +85,12 @@ export function Dashboard({ name }: { name: string }) {
             Taxa de sucesso das checagens elegíveis. {data.data.metrics.coverageNote} Atualizado:{' '}
             {date(data.data.generatedAt)}.
           </p>
+          {data.data.engine.offline && (
+            <div role="status" className="op-warning">
+              A internet deste computador parece estar fora. As checagens estão em espera e nenhum
+              incidente será aberto por causa disso.
+            </div>
+          )}
           {(data.data.engine.stale > 0 || data.data.engine.overdue > 0) && (
             <div role="status" className="op-warning">
               {data.data.engine.stale} serviço(s) sem dados recentes · {data.data.engine.overdue}{' '}

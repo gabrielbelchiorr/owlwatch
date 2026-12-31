@@ -3,6 +3,7 @@ import { Dashboard } from '../operations/Dashboard';
 import { Services, ServiceDetail } from '../operations/Services';
 import { Incidents, IncidentDetail, Notifications } from '../operations/Incidents';
 import { IncidentReport } from '../operations/IncidentReport';
+import { InstantCheck } from '../operations/InstantCheck';
 import { DemoGuide } from '../operations/DemoGuide';
 import { useMobileMenu, useNavIndicator, useRouteFocus } from '../../components/accessibility';
 import { useLocation } from 'react-router-dom';
@@ -22,6 +23,7 @@ import {
   LogOut,
   Menu,
   Bell,
+  SearchCheck,
   CirclePlay,
   Server,
   ShieldCheck,
@@ -71,6 +73,7 @@ const sections: Record<string, string> = {
   overview: 'Visão geral',
   services: 'Serviços',
   incidents: 'Incidentes',
+  check: 'Está fora do ar?',
   notifications: 'Notificações',
   settings: 'Equipe e segurança',
   activity: 'Atividade da conta',
@@ -131,6 +134,9 @@ export function Workspace({ user }: { user: CurrentUser }) {
           </NavLink>
           <NavLink to="/incidents">
             <Activity size={17} /> Incidentes
+          </NavLink>
+          <NavLink to="/check">
+            <SearchCheck size={17} /> Está fora do ar?
           </NavLink>
           <NavLink to="/notifications">
             <Bell size={17} /> Notificações
@@ -213,6 +219,7 @@ export function Workspace({ user }: { user: CurrentUser }) {
                 path="/services/:id"
                 element={<ServiceDetail canEdit={canEdit} admin={user.role === 'ADMIN'} />}
               />
+              <Route path="/check" element={<InstantCheck canEdit={canEdit} />} />
               <Route path="/incidents/:id/report" element={<IncidentReport />} />
               <Route path="/demo-guide" element={<DemoGuide admin={user.role === 'ADMIN'} />} />
               <Route path="/incidents" element={<Incidents canEdit={canEdit} />} />
@@ -368,7 +375,7 @@ function Guide() {
           {
             icon: Server,
             title: 'Prepare a operação',
-            text: 'Cadastre um endpoint em Serviços. Três checagens não saudáveis seguidas abrem um incidente; duas saudáveis o resolvem.',
+            text: 'Cadastre um site, porta, DNS ou tarefa agendada em Serviços. Três falhas seguidas abrem um incidente; duas checagens saudáveis o resolvem.',
           },
         ].map((item) => (
           <section className="panel guide-card" key={item.title}>

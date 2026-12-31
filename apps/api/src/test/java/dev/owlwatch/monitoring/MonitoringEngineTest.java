@@ -2,8 +2,7 @@ package dev.owlwatch.monitoring;
 
 import dev.owlwatch.monitoring.application.CheckCoordinator;
 import dev.owlwatch.monitoring.domain.ProbeResult;
-import dev.owlwatch.monitoring.infrastructure.MonitoringEngine;
-import dev.owlwatch.monitoring.infrastructure.SafeHttpProbe;
+import dev.owlwatch.monitoring.infrastructure.*;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
@@ -25,19 +24,22 @@ class MonitoringEngineTest {
                     2000,
                     500,
                     200,
-                    "");
+                    "",
+                    false);
+
+    private final Connectivity connectivity = mock(Connectivity.class);
 
     private MonitoringEngine engine(
             CheckCoordinator coordinator, SafeHttpProbe probe, SimpleMeterRegistry registry) {
         when(coordinator.claim(anyInt())).thenReturn(List.of(task)).thenReturn(List.of());
-        return new MonitoringEngine(coordinator, probe, registry, true);
+        return new MonitoringEngine(coordinator, probe, registry, connectivity, true);
     }
 
     @Test
     void probeCapacityIsReleasedInsteadOfRecordedAsACustomerFailure() {
         var coordinator = mock(CheckCoordinator.class);
         var probe = mock(SafeHttpProbe.class);
-        when(probe.check(anyString(), anyInt(), anyInt(), anyInt(), anyString()))
+        when(probe.check(anyString(), anyInt(), anyInt(), anyInt(), anyString(), anyBoolean()))
                 .thenReturn(ProbeResult.failure("PROBE_CAPACITY"));
         var registry = new SimpleMeterRegistry();
         engine(coordinator, probe, registry).tick();
@@ -53,7 +55,7 @@ class MonitoringEngineTest {
         var coordinator = mock(CheckCoordinator.class);
         var probe = mock(SafeHttpProbe.class);
         var failure = ProbeResult.failure("TIMEOUT");
-        when(probe.check(anyString(), anyInt(), anyInt(), anyInt(), anyString()))
+        when(probe.check(anyString(), anyInt(), anyInt(), anyInt(), anyString(), anyBoolean()))
                 .thenReturn(failure);
         when(coordinator.complete(task, failure)).thenReturn(true);
         var registry = new SimpleMeterRegistry();
@@ -62,6 +64,18 @@ class MonitoringEngineTest {
         verify(coordinator, never()).release(any());
         await(() ->
                 registry.find("owlwatch.check.duration").tag("outcome", "FAILED").timer() != null);
+    }
+
+    @Test
+    void localInternetOutageIsNotBlamedOnTheMonitoredSite() {
+        var coordinator = mock(CheckCoordinator.class);
+        var probe = mock(SafeHttpProbe.class);
+        when(probe.check(anyString(), anyInt(), anyInt(), anyInt(), anyString(), anyBoolean()))
+                .thenReturn(ProbeResult.failure("DNS_ERROR"));
+        when(connectivity.offline()).thenReturn(true);
+        engine(coordinator, probe, new SimpleMeterRegistry()).tick();
+        verify(coordinator, timeout(2000)).release(task);
+        verify(coordinator, never()).complete(any(), any());
     }
 
     private static void await(java.util.function.BooleanSupplier condition) {

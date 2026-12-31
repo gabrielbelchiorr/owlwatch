@@ -108,14 +108,14 @@ it('creates a service through its labelled form and sends typed monitoring setti
   fireEvent.click(screen.getByRole('button', { name: 'Cadastrar serviço' }));
   expect(screen.getByLabelText('Nome')).toHaveFocus();
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Payments' } });
-  fireEvent.change(screen.getByLabelText(/Endpoint autorizado/), {
+  fireEvent.change(screen.getByLabelText(/Endereço do site/), {
     target: { value: 'demo:checkout' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar serviço' }));
   await waitFor(() =>
     expect(calls.find((c) => c.path === '/api/v1/services')?.body).toMatchObject({
       name: 'Payments',
-      intervalSeconds: 30,
+      intervalSeconds: 60,
       expectedStatus: 200,
       enabled: true,
       publicVisible: false,
@@ -131,7 +131,7 @@ it('preserves values on API rejection and exposes the error accessibly', async (
   await screen.findByRole('link', { name: 'Checkout' });
   fireEvent.click(screen.getByRole('button', { name: 'Cadastrar serviço' }));
   fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Meu serviço' } });
-  fireEvent.change(screen.getByLabelText(/Endpoint autorizado/), {
+  fireEvent.change(screen.getByLabelText(/Endereço do site/), {
     target: { value: 'https://blocked.example/health' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar serviço' }));

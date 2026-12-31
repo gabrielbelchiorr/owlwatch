@@ -2,7 +2,7 @@
 
 [![Owlwatch CI](https://github.com/gabrielbelchiorr/owlwatch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gabrielbelchiorr/owlwatch/actions/workflows/ci.yml)
 
-**Visibilidade para sua operação.** Plataforma de monitoramento HTTP, gestão de incidentes e confiabilidade, com Java 21/Spring Boot e React/TypeScript.
+**Visibilidade para sua operação.** Plataforma de monitoramento de sites, portas, DNS e tarefas agendadas, gestão de incidentes e confiabilidade, com Java 21/Spring Boot e React/TypeScript.
 
 Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashboard em tempo real (SSE), incidentes com runbooks, janelas de manutenção, alertas por e-mail, Discord e Slack, deploys do CI ligados aos incidentes, SLOs, MFA, recuperação de acesso, equipes e uma demonstração isolada.
 
@@ -13,6 +13,8 @@ Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashbo
 ## Em poucas palavras
 
 - **Monólito modular** (`identity`, `monitoring`, `incidents`, `changes`, `notifications`, `reporting`, `audit`) com Spring Boot 4, PostgreSQL 17 e Flyway; React 19 + TypeScript 7 no front.
+- **Explica a falha:** tempo gasto em cada etapa (DNS, conexão, TLS, servidor), a resposta que o servidor deu e o vencimento do certificado e do domínio. Uma queda da sua própria internet não vira incidente.
+- **"Está fora do ar?":** verificação avulsa de qualquer site, sem cadastro.
 - **Motor de checagens concorrente** com claims `FOR UPDATE SKIP LOCKED`, leases com token e descarte de resultados antigos: duas instâncias nunca gravam a mesma execução.
 - **Defesa contra SSRF:** allowlist, validação de IP após o DNS, conexão fixada no endereço aprovado, sem redirects e com limites de corpo e tempo.
 - **Ciclo de incidente completo:** histerese para abrir e recuperar, estado "Em recuperação", reabertura em caso de oscilação, ACK, responsável, timeline e revisão pós-incidente.
@@ -51,10 +53,11 @@ O histórico de revisões técnicas (o que foi encontrado, corrigido e por quê)
 ## Recursos implementados
 
 - Serviços com ambiente, responsável, tags, criticidade, validação de HTTP/conteúdo, latência, timeout, SLO e runbook.
+- Monitores de site/API, porta TCP, registro DNS e tarefa agendada (heartbeat), com importação em lote, busca e filtros.
 - Scheduler com 8 tarefas concorrentes, claims PostgreSQL, leases, descarte de resultados antigos e histórico único por execução. Falhas do próprio motor (capacidade, cancelamento no desligamento) devolvem o lease em vez de virar falha do serviço; o desligamento espera as checagens em andamento.
 - Allowlist exata (ou modo opt-in de internet pública), validação de IPs/DNS, conexão fixada aos endereços aprovados, TLS padrão, sem redirects, limite de corpo e tempo. Exceção de simulador fixa e somente em profile demo não-prod.
 - Dashboard com filtros consistentes, séries de latência média/p95, p50/p95 globais, cobertura estimada, lacunas e dados desatualizados. SSE com reconexão e fallback periódico.
-- Incidente único por serviço; três checagens não saudáveis seguidas (falha ou lentidão, em qualquer combinação) abrem um incidente, e três falhas o tornam crítico. Inclui escalonamento, reconhecimento, responsável, comentários, estado "Em recuperação" até a confirmação, recuperação após dois sucessos, reabertura se o serviço voltar a falhar em até 30 min, abertura manual e revisão pós-incidente.
+- Incidente único por serviço; três checagens não saudáveis seguidas (falha ou lentidão, em qualquer combinação; o número é ajustável por monitor) abrem um incidente, e três falhas o tornam crítico. Inclui escalonamento, reconhecimento, responsável, comentários, estado "Em recuperação" até a confirmação, recuperação após dois sucessos, reabertura se o serviço voltar a falhar em até 30 min, abertura manual e revisão pós-incidente.
 - Janelas de manutenção e silenciamento com motivo, prazo e cancelamento. Manutenção preserva checagens e exclui amostras elegíveis do SLO.
 - Central de notificações, certificado próximo do vencimento, lembretes, preferências, e-mail por outbox, deduplicação, retries e registro de entregas.
 - Canais Discord e Slack por organização, com severidade mínima, teste de envio e a mesma outbox com retries do e-mail. O alerta traz a causa observada, o último deploy e o link do incidente; a URL do webhook fica cifrada.
@@ -100,6 +103,7 @@ Em outro terminal: `cd apps/web`, `npm ci`, `npm run dev`. Abrir http://localhos
 | `SPRING_PROFILES_ACTIVE` | dev local; demo ativa o adaptador fixo; prod impede a exceção mesmo junto de demo |
 | `ALLOWED_MONITOR_HOSTS` | Hosts autorizados, minúsculos, separados por vírgula, sem wildcard |
 | `MONITOR_PUBLIC_INTERNET` | `false` por padrão. `true` aceita qualquer nome DNS público no cadastro; IPs resolvidos continuam tendo de ser públicos |
+| `CONNECTIVITY_CHECK` | `true` por padrão. Descarta falhas de rede enquanto a internet do próprio servidor está fora |
 | `FORWARD_HEADERS_STRATEGY` | `none` por padrão. `native` (usado no Compose) aceita `X-Forwarded-For` só de proxies internos; não usar se a API estiver exposta diretamente |
 | `DEMO_BASE_URL` | Endereço fixo configurado pelo operador; só ativo em demo não-prod |
 | `ENGINE_ENABLED` | Ativa scheduler; nos testes determinísticos fica false |

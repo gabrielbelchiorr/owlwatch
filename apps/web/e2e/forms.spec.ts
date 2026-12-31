@@ -14,7 +14,7 @@ test('operational forms, exports, postmortem and MFA use the real API', async ({
   await page.getByRole('button', { name: 'Cadastrar serviço' }).click();
   await expect(page.getByLabel('Nome', { exact: true })).toBeFocused();
   await page.getByLabel('Nome', { exact: true }).fill('Forms ' + info.project.name);
-  await page.getByLabel('Endpoint autorizado').fill('demo:checkout');
+  await page.getByLabel('Endereço do site').fill('demo:checkout');
   await page.getByLabel('Intervalo (segundos)').fill('5');
   await page.getByLabel('Conteúdo esperado na resposta').fill('ok');
   expect(
@@ -25,6 +25,7 @@ test('operational forms, exports, postmortem and MFA use the real API', async ({
   await page.getByRole('link', { name: 'Forms ' + info.project.name, exact: true }).click();
   const serviceId = page.url().split('/').at(-1)!;
   await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.getByText('Mais opções', { exact: true }).click();
   await page.getByLabel('Responsável', { exact: true }).fill('Gabriel Operations');
   await page.getByRole('button', { name: 'Salvar serviço' }).click();
   await expect(page.getByText(/Gabriel Operations/).first()).toBeVisible();
