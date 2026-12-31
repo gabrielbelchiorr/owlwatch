@@ -109,7 +109,7 @@ class ChannelsAndChangesIT extends DatabaseTestSupport {
                                         "Check logs",
                                         99,
                                         true,
-                                        true))
+                                        true, null, null, null))
                         .get("id");
     }
 

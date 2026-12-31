@@ -8,6 +8,7 @@ import org.apache.hc.client5.http.config.*;
 import org.apache.hc.client5.http.impl.classic.*;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.protocol.HttpClientContext;
+import org.apache.hc.client5.http.ssl.DefaultClientTlsStrategy;
 import org.apache.hc.core5.util.Timeout;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
@@ -23,6 +24,26 @@ import java.util.concurrent.*;
 public class SafeHttpProbe {
     /** Parte do corpo analisada; o conteúdo esperado precisa aparecer aqui. */
     static final int BODY_LIMIT = 32 * 1024;
+
+    /** O serviço avisa que está vivo; não há destino para chamar. */
+    public static final String HEARTBEAT = "heartbeat";
+
+    /** Aceita qualquer resposta abaixo de 400 (verificação avulsa, sem status configurado). */
+    public static final int ANY_SUCCESS = -1;
+
+    private static final int EVIDENCE_LIMIT = 1500;
+
+    /** Cabeçalhos úteis no diagnóstico. Cookies e afins nunca são guardados. */
+    private static final List<String> EVIDENCE_HEADERS =
+            List.of(
+                    "server",
+                    "content-type",
+                    "location",
+                    "retry-after",
+                    "x-powered-by",
+                    "cf-ray",
+                    "x-vercel-id",
+                    "x-vercel-error");
 
     private final EndpointPolicy policy;
     private final URI demoBase;
@@ -61,7 +82,10 @@ public class SafeHttpProbe {
     }
 
     public void validate(String endpoint) {
-        if (endpoint.equals("demo:checkout")) {
+        if (endpoint.equals(HEARTBEAT)) return;
+        if (endpoint.startsWith("tcp:")) policy.validateTcp(endpoint);
+        else if (endpoint.startsWith("dns:")) policy.validateDns(endpoint);
+        else if (endpoint.equals("demo:checkout")) {
             if (demoBase == null) throw new RuleViolation("Simulador não habilitado.");
         } else policy.validate(endpoint);
     }
@@ -72,9 +96,36 @@ public class SafeHttpProbe {
 
     public ProbeResult check(
             String endpoint, int timeout, int threshold, int expected, String content) {
+        return check(endpoint, timeout, threshold, expected, content, false);
+    }
+
+    /**
+     * @param absent o conteúdo informado não pode aparecer na resposta
+     */
+    public ProbeResult check(
+            String endpoint,
+            int timeout,
+            int threshold,
+            int expected,
+            String content,
+            boolean absent) {
+        // Só chega aqui um heartbeat atrasado: o sinal recebido grava o próprio resultado.
+        if (endpoint.equals(HEARTBEAT)) return ProbeResult.failure("HEARTBEAT_MISSED");
         Future<ProbeResult> task;
         try {
-            task = io.submit(() -> execute(endpoint, timeout, threshold, expected, content));
+            task =
+                    io.submit(() ->
+                            endpoint.startsWith("tcp:")
+                                    ? tcp(endpoint, timeout, threshold)
+                                    : endpoint.startsWith("dns:")
+                                            ? dns(endpoint, timeout, threshold, content, absent)
+                                            : execute(
+                                                    endpoint,
+                                                    timeout,
+                                                    threshold,
+                                                    expected,
+                                                    content,
+                                                    absent));
         } catch (RejectedExecutionException error) {
             return ProbeResult.failure("PROBE_CAPACITY");
         }
@@ -92,15 +143,150 @@ public class SafeHttpProbe {
         }
     }
 
+    private ProbeResult tcp(String endpoint, int timeout, int threshold) {
+        try {
+            var target = policy.validateTcp(endpoint);
+            long started = System.nanoTime();
+            InetAddress address = policy.approve(InetAddress.getAllByName(target.host()))[0];
+            int dns = millis(started);
+            long connecting = System.nanoTime();
+            try (var socket = new Socket()) {
+                socket.connect(new InetSocketAddress(address, target.port()), timeout);
+            }
+            int connect = millis(connecting);
+            return new ProbeResult(
+                    null,
+                    (long) connect,
+                    connect > threshold ? "DEGRADED" : "HEALTHY",
+                    null,
+                    null,
+                    new ProbeResult.Details(
+                            dns, connect, null, null, address.getHostAddress(), null, ""));
+        } catch (Exception e) {
+            return ProbeResult.failure(code(e));
+        }
+    }
+
+    private ProbeResult dns(
+            String endpoint, int timeout, int threshold, String expected, boolean absent) {
+        try {
+            var query = policy.validateDns(endpoint);
+            long started = System.nanoTime();
+            var records = lookup(query, timeout);
+            int ms = millis(started);
+            String answer = String.join("\n", records);
+            String error =
+                    records.isEmpty()
+                            ? "DNS_ERROR"
+                            : expected.isEmpty() || answer.contains(expected) != absent
+                                    ? null
+                                    : absent ? "CONTENT_FORBIDDEN" : "CONTENT_MISMATCH";
+            return new ProbeResult(
+                    null,
+                    (long) ms,
+                    error != null ? "FAILED" : ms > threshold ? "DEGRADED" : "HEALTHY",
+                    error,
+                    null,
+                    new ProbeResult.Details(
+                            ms,
+                            null,
+                            null,
+                            null,
+                            null,
+                            null,
+                            query.type() + " " + query.host() + "\n" + cut(answer)));
+        } catch (Exception e) {
+            return ProbeResult.failure(code(e));
+        }
+    }
+
+    private static List<String> lookup(EndpointPolicy.DnsQuery query, int timeout)
+            throws javax.naming.NamingException {
+        var settings = new Hashtable<String, String>();
+        settings.put(
+                javax.naming.Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.dns.DnsContextFactory");
+        settings.put("com.sun.jndi.dns.timeout.initial", Integer.toString(timeout / 2));
+        settings.put("com.sun.jndi.dns.timeout.retries", "1");
+        var context = new javax.naming.directory.InitialDirContext(settings);
+        try {
+            var attribute =
+                    context.getAttributes(query.host(), new String[] {query.type()})
+                            .get(query.type());
+            var records = new TreeSet<String>();
+            if (attribute != null)
+                for (int i = 0; i < attribute.size(); i++) records.add(attribute.get(i).toString());
+            return List.copyOf(records);
+        } finally {
+            context.close();
+        }
+    }
+
+    private static int millis(long started) {
+        return (int) TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+    }
+
+    /** O PostgreSQL recusa o caractere nulo em texto. */
+    private static String cut(String text) {
+        String clean = text.replace("\0", "");
+        return clean.length() <= EVIDENCE_LIMIT ? clean : clean.substring(0, EVIDENCE_LIMIT) + "…";
+    }
+
+    static String code(Exception error) {
+        return switch (error) {
+            case IllegalArgumentException e -> "DESTINATION_BLOCKED";
+            case SocketTimeoutException e -> "TIMEOUT";
+            case UnknownHostException e -> "DNS_ERROR";
+            case javax.naming.CommunicationException e -> "TIMEOUT";
+            case javax.naming.NamingException e -> "DNS_ERROR";
+            case javax.net.ssl.SSLException e -> "TLS_ERROR";
+            case ConnectException e -> "CONNECTION_REFUSED";
+            default -> "CONNECTION_ERROR";
+        };
+    }
+
+    /** Marcos de uma requisição, preenchidos pela mesma thread que a executa. */
+    private static final class Marks {
+        Integer dns;
+        Integer connect;
+        Integer tls;
+        Integer firstByte;
+        String address;
+
+        ProbeResult.Details details(String location, String evidence) {
+            return new ProbeResult.Details(
+                    dns, connect, tls, firstByte, address, location, evidence);
+        }
+    }
+
+    private static String evidence(
+            org.apache.hc.core5.http.ClassicHttpResponse response, String body) {
+        var text = new StringBuilder("HTTP ").append(response.getCode()).append('\n');
+        for (String name : EVIDENCE_HEADERS) {
+            var header = response.getFirstHeader(name);
+            if (header != null)
+                text.append(name).append(": ").append(cut(header.getValue())).append('\n');
+        }
+        return text.append('\n').append(cut(body)).toString().strip();
+    }
+
     private ProbeResult execute(
-            String endpoint, int timeout, int threshold, int expected, String expectedContent) {
+            String endpoint,
+            int timeout,
+            int threshold,
+            int expected,
+            String expectedContent,
+            boolean absent) {
+        var marks = new Marks();
         var deadlineReached = new java.util.concurrent.atomic.AtomicBoolean(false);
         try {
             boolean demo = endpoint.equals("demo:checkout");
             if (demo && demoBase == null) throw new RuleViolation("Simulador.");
             URI uri = demo ? demoBase.resolve("/probe") : policy.validate(endpoint);
+            long resolving = System.nanoTime();
             InetAddress[] addresses = InetAddress.getAllByName(uri.getHost());
+            marks.dns = millis(resolving);
             if (!demo) addresses = policy.approve(addresses);
+            marks.address = addresses[0].getHostAddress();
             if (Thread.currentThread().isInterrupted()) return ProbeResult.failure("CANCELLED");
             final InetAddress[] pinned = addresses.clone();
             DnsResolver resolver =
@@ -118,9 +304,19 @@ public class SafeHttpProbe {
                             return uri.getHost();
                         }
                     };
+            long[] clock = {System.nanoTime()};
+            var tls = DefaultClientTlsStrategy.createDefault();
             var manager =
                     PoolingHttpClientConnectionManagerBuilder.create()
                             .setDnsResolver(resolver)
+                            .setTlsSocketStrategy((socket, target, port, attachment, context) -> {
+                                marks.connect = millis(clock[0]);
+                                long handshake = System.nanoTime();
+                                var secure =
+                                        tls.upgrade(socket, target, port, attachment, context);
+                                marks.tls = millis(handshake);
+                                return secure;
+                            })
                             .setMaxConnTotal(1)
                             .setMaxConnPerRoute(1)
                             .setDefaultConnectionConfig(
@@ -137,6 +333,33 @@ public class SafeHttpProbe {
                             .disableAutomaticRetries()
                             .disableCookieManagement()
                             .disableAuthCaching()
+                            .setRequestExecutor(
+                                    new org.apache.hc.core5.http.impl.io.HttpRequestExecutor() {
+                                        @Override
+                                        public org.apache.hc.core5.http.ClassicHttpResponse execute(
+                                                org.apache.hc.core5.http.ClassicHttpRequest request,
+                                                org.apache.hc.core5.http.io.HttpClientConnection
+                                                        connection,
+                                                org.apache.hc.core5.http.io
+                                                                .HttpResponseInformationCallback
+                                                        informational,
+                                                org.apache.hc.core5.http.protocol.HttpContext
+                                                        context)
+                                                throws java.io.IOException,
+                                                        org.apache.hc.core5.http.HttpException {
+                                            if (marks.connect == null)
+                                                marks.connect = millis(clock[0]);
+                                            long sent = System.nanoTime();
+                                            var response =
+                                                    super.execute(
+                                                            request,
+                                                            connection,
+                                                            informational,
+                                                            context);
+                                            marks.firstByte = millis(sent);
+                                            return response;
+                                        }
+                                    })
                             .setDefaultRequestConfig(
                                     RequestConfig.custom()
                                             .setResponseTimeout(Timeout.ofMilliseconds(timeout))
@@ -155,6 +378,7 @@ public class SafeHttpProbe {
                                 timeout,
                                 TimeUnit.MILLISECONDS);
                 long started = System.nanoTime();
+                clock[0] = started;
                 var context = HttpClientContext.create();
                 try {
                     return client.execute(
@@ -177,21 +401,28 @@ public class SafeHttpProbe {
                                                 instanceof X509Certificate certificate)
                                     expires = certificate.getNotAfter().toInstant();
                                 boolean truncated = bytes.length > BODY_LIMIT;
+                                String body = new String(bytes, StandardCharsets.UTF_8);
                                 boolean found =
                                         expectedContent.isEmpty()
-                                                || new String(bytes, StandardCharsets.UTF_8)
-                                                        .contains(expectedContent);
+                                                || body.contains(expectedContent) != absent;
+                                boolean accepted =
+                                        expected == ANY_SUCCESS
+                                                ? response.getCode() < 400
+                                                : response.getCode() == expected;
                                 // Página grande não é falha: basta não ler o resto. Sem descartar a
                                 // entidade, o cliente baixaria o corpo inteiro ao fechar.
                                 if (truncated) response.setEntity(null);
                                 String error =
-                                        response.getCode() != expected
+                                        !accepted
                                                 ? "HTTP_STATUS"
                                                 : found
                                                         ? null
-                                                        : truncated
-                                                                ? "BODY_LIMIT"
-                                                                : "CONTENT_MISMATCH";
+                                                        : absent
+                                                                ? "CONTENT_FORBIDDEN"
+                                                                : truncated
+                                                                        ? "BODY_LIMIT"
+                                                                        : "CONTENT_MISMATCH";
+                                var location = response.getFirstHeader("location");
                                 return new ProbeResult(
                                         response.getCode(),
                                         ms,
@@ -199,24 +430,23 @@ public class SafeHttpProbe {
                                                 ? "FAILED"
                                                 : ms > threshold ? "DEGRADED" : "HEALTHY",
                                         error,
-                                        expires);
+                                        expires,
+                                        marks.details(
+                                                location == null ? null : cut(location.getValue()),
+                                                error == null ? "" : evidence(response, body)));
                             });
                 } finally {
                     stop.cancel(false);
                 }
             }
-        } catch (IllegalArgumentException e) {
-            return ProbeResult.failure("DESTINATION_BLOCKED");
-        } catch (java.net.SocketTimeoutException e) {
-            return ProbeResult.failure("TIMEOUT");
-        } catch (javax.net.ssl.SSLException e) {
-            return ProbeResult.failure("TLS_ERROR");
         } catch (Exception e) {
-            if (deadlineReached.get()) return ProbeResult.failure("TIMEOUT");
+            String code = code(e);
+            if (code.equals("CONNECTION_ERROR") && deadlineReached.get()) code = "TIMEOUT";
             // Interrupção da thread vem do desligamento do Owlwatch, não do destino. Não usar
             // InterruptedIOException: ConnectTimeoutException herda dela e é falha real do alvo.
-            if (Thread.currentThread().isInterrupted()) return ProbeResult.failure("CANCELLED");
-            return ProbeResult.failure("CONNECTION_ERROR");
+            if (Thread.currentThread().isInterrupted() && code.equals("CONNECTION_ERROR"))
+                return ProbeResult.failure("CANCELLED");
+            return new ProbeResult(null, null, "FAILED", code, null, marks.details(null, ""));
         }
     }
 

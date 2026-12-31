@@ -70,7 +70,7 @@ class ReliabilityIT extends DatabaseTestSupport {
                 "Check logs",
                 99,
                 true,
-                false);
+                false, null, null, null);
     }
 
     private CheckCoordinator.Task task() {

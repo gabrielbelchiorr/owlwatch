@@ -84,7 +84,8 @@ public class SecurityConfiguration {
                                 "/api/v1/access/invite/preview",
                                 "/api/v1/public/**",
                                 "/api/v1/demo/access",
-                                "/api/v1/ingest/deployments")
+                                "/api/v1/ingest/deployments",
+                                "/api/v1/ping/**")
                         .permitAll()
                         .requestMatchers(
                                 "/actuator/health",
@@ -104,7 +105,7 @@ public class SecurityConfiguration {
         // Ingestão usa token Bearer próprio e ignora a sessão, então não há CSRF a proteger.
         http.csrf(csrf ->
                 csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository())
-                        .ignoringRequestMatchers("/api/v1/ingest/**"));
+                        .ignoringRequestMatchers("/api/v1/ingest/**", "/api/v1/ping/**"));
         http.requestCache(cache -> cache.disable());
         http.formLogin(form ->
                 form.loginProcessingUrl("/api/v1/auth/login")

@@ -76,7 +76,7 @@ public class ReportingService {
         result.put(
                 "engine",
                 db.query(
-                                "select count(*) filter(where enabled and next_check_at<now()-interval '30 seconds') as overdue,count(*) filter(where enabled and (last_check_at is null or last_check_at<now()-make_interval(secs=>interval_seconds*3))) as stale from monitored_services where organization_id=?",
+                                "select count(*) filter(where enabled and next_check_at<now()-interval '30 seconds' and not (endpoint='heartbeat' and last_check_at is null)) as overdue,count(*) filter(where enabled and (last_check_at is null or last_check_at<now()-make_interval(secs=>interval_seconds*3)) and not (endpoint='heartbeat' and last_check_at is null)) as stale from monitored_services where organization_id=?",
                                 Rows.MAP,
                                 org)
                         .getFirst());

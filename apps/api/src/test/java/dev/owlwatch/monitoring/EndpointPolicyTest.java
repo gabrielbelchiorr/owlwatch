@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import java.net.*;
-import java.util.Set;
+import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
 class EndpointPolicyTest {
@@ -18,11 +18,10 @@ class EndpointPolicyTest {
                 "http://169.254.169.254/",
                 "file:///etc/passwd",
                 "http://authorized.example@127.0.0.1/",
-                "http://authorized.example:8080/",
                 "https://authorized.example.evil.test/",
                 "http://authorized.example\\@evil.test/",
                 "http://authorized.example/%2f%2fevil.test",
-                "http://authorized.example/?secret=x",
+                "http://authorized.example:70000/",
                 "http://authorized.example/#fragment",
                 "http://[::1]/"
             })
@@ -78,7 +77,9 @@ class EndpointPolicyTest {
             strings = {
                 "https://status.example.com/health",
                 "http://api.example.org/v1/ping",
-                "https://Status.Example.com/health"
+                "https://Status.Example.com/health",
+                "https://example.com:8443/health",
+                "https://example.com/busca?q=a%20b"
             })
     void publicInternetModeAcceptsOrdinaryDnsNames(String value) {
         assertThat(open.validate(value)).isNotNull();
@@ -94,12 +95,32 @@ class EndpointPolicyTest {
                 "http://intranet/",
                 "http://0x7f000001/",
                 "http://127.0.0.1/",
-                "http://example.com:8443/",
-                "http://example.com/?token=x",
                 "http://user@example.com/"
             })
-    void publicInternetModeStillRefusesInternalNamesPortsAndCredentials(String value) {
+    void publicInternetModeStillRefusesInternalNamesAndCredentials(String value) {
         assertThatIllegalArgumentException().isThrownBy(() -> open.validate(value));
+    }
+
+    @Test
+    void tcpAndDnsTargetsFollowTheSameHostRules() {
+        assertThat(open.validateTcp("tcp://mail.example.com:587"))
+                .isEqualTo(new EndpointPolicy.HostPort("mail.example.com", 587));
+        assertThat(open.validateDns("dns://example.com/MX"))
+                .isEqualTo(new EndpointPolicy.DnsQuery("example.com", "MX"));
+        for (String target :
+                List.of(
+                        "tcp://127.0.0.1:22",
+                        "tcp://localhost:5432",
+                        "tcp://db.internal:5432",
+                        "tcp://example.com:0",
+                        "tcp://example.com:70000",
+                        "tcp://example.com"))
+            assertThatIllegalArgumentException().isThrownBy(() -> open.validateTcp(target));
+        for (String target :
+                List.of("dns://example.com", "dns://example.com/ANY", "dns://router.local/A"))
+            assertThatIllegalArgumentException().isThrownBy(() -> open.validateDns(target));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> policy.validateTcp("tcp://other.example:443"));
     }
 
     @Test

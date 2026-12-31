@@ -45,15 +45,22 @@ public class ServiceCatalog {
             @Size(max = 100) String ownerName,
             @Size(max = 250) String tags,
             @Pattern(regexp = "LOW|MEDIUM|HIGH") String criticality,
-            @Min(5) @Max(3600) int intervalSeconds,
+            @Min(5) @Max(2678400) int intervalSeconds,
             @Min(500) @Max(10000) int timeoutMs,
             @Min(1) @Max(10000) int latencyThresholdMs,
-            @Min(200) @Max(299) int expectedStatus,
+            @Min(100) @Max(599) int expectedStatus,
             @Size(max = 200) String expectedContent,
             @Size(max = 10000) String runbook,
             @DecimalMin("90") @DecimalMax("99.99") double sloTarget,
             boolean enabled,
-            boolean publicVisible) {}
+            boolean publicVisible,
+            @Pattern(regexp = "CONTAINS|ABSENT") String contentMode,
+            @Min(1) @Max(10) Integer failureThreshold,
+            @Min(0) @Max(86400) Integer graceSeconds) {
+        boolean heartbeat() {
+            return SafeHttpProbe.HEARTBEAT.equals(endpoint);
+        }
+    }
 
     public List<Map<String, Object>> list(UUID org, String environment, String status) {
         var rows =
@@ -86,6 +93,7 @@ public class ServiceCatalog {
         row.remove("leaseToken");
         row.remove("leaseUntil");
         row.remove("organizationId");
+        row.remove("heartbeatToken");
         if (Boolean.FALSE.equals(row.get("enabled"))) row.put("status", "PAUSED");
         else if (row.get("lastCheckAt") == null
                 || ((Instant) row.get("lastCheckAt"))
@@ -103,6 +111,8 @@ public class ServiceCatalog {
         if (input.intervalSeconds() < 30
                 && !(probe.demoEnabled() && input.endpoint().equals("demo:checkout")))
             throw new RuleViolation("Intervalo mínimo: 30 segundos.");
+        if (!input.heartbeat() && input.intervalSeconds() > 3600)
+            throw new RuleViolation("Intervalo máximo: 1 hora.");
         if (input.latencyThresholdMs() >= input.timeoutMs())
             throw new RuleViolation("Limite de latência deve ser menor que o timeout.");
         db.queryForObject(
@@ -132,9 +142,15 @@ public class ServiceCatalog {
         } else checkChanged = checkDefinitionChanged(get(user.organizationId(), id), input);
         // Só uma mudança no que a checagem mede invalida a sequência atual. Editar descrição,
         // tags ou runbook não pode zerar uma sequência de falhas em andamento.
+        if (input.heartbeat())
+            db.update(
+                    "update monitored_services set heartbeat_token=coalesce(heartbeat_token,?) where organization_id=? and id=?",
+                    dev.owlwatch.identity.application.MfaService.randomToken(),
+                    user.organizationId(),
+                    id);
         String reset =
                 checkChanged
-                        ? ",lease_token=null,lease_until=null,next_check_at=now(),status='UNKNOWN',failures=0,degraded=0,successes=0"
+                        ? ",lease_token=null,lease_until=null,next_check_at=now(),status='UNKNOWN',failures=0,degraded=0,successes=0,domain_name=null,domain_expires_at=null,domain_checked_at=null"
                         : ",next_check_at=case when enabled then least(next_check_at,now()+make_interval(secs=>?)) else now() end";
         var args =
                 new ArrayList<Object>(
@@ -156,15 +172,21 @@ public class ServiceCatalog {
                                 clean(input.runbook()),
                                 input.sloTarget(),
                                 input.enabled(),
-                                input.publicVisible()));
+                                input.publicVisible(),
+                                clean(input.contentMode()).isEmpty()
+                                        ? "CONTAINS"
+                                        : input.contentMode(),
+                                input.failureThreshold() == null ? 3 : input.failureThreshold(),
+                                input.graceSeconds() == null ? 300 : input.graceSeconds()));
         if (!checkChanged) args.add(input.intervalSeconds());
         args.add(user.organizationId());
         args.add(id);
         db.update(
-                "update monitored_services set name=?,description=?,endpoint=?,environment=?,owner_name=?,tags=?,criticality=?,interval_seconds=?,timeout_ms=?,latency_threshold_ms=?,expected_status=?,expected_content=?,runbook=?,slo_target=?,enabled=?,public_visible=?"
+                "update monitored_services set name=?,description=?,endpoint=?,environment=?,owner_name=?,tags=?,criticality=?,interval_seconds=?,timeout_ms=?,latency_threshold_ms=?,expected_status=?,expected_content=?,runbook=?,slo_target=?,enabled=?,public_visible=?,content_mode=?,failure_threshold=?,grace_seconds=?"
                         + reset
                         + " where organization_id=? and id=?",
                 args.toArray());
+        awaitHeartbeat(id);
         audit.record(user.organizationId(), user.id(), "SERVICE_SAVED", id);
         events.publishEvent(new OperationsChanged(user.organizationId()));
         return get(user.organizationId(), id);
@@ -176,7 +198,41 @@ public class ServiceCatalog {
                 || ((Number) current.get("latencyThresholdMs")).intValue()
                         != input.latencyThresholdMs()
                 || ((Number) current.get("expectedStatus")).intValue() != input.expectedStatus()
-                || !Objects.equals(current.get("expectedContent"), clean(input.expectedContent()));
+                || !Objects.equals(current.get("expectedContent"), clean(input.expectedContent()))
+                || "ABSENT".equals(current.get("contentMode"))
+                        != "ABSENT".equals(input.contentMode());
+    }
+
+    /** Criar, editar ou retomar um heartbeat dá um prazo novo à tarefa, em vez de cobrá-la já. */
+    private void awaitHeartbeat(UUID id) {
+        db.update(
+                "update monitored_services set next_check_at=now()+make_interval(secs=>interval_seconds+grace_seconds) where id=? and endpoint='heartbeat'",
+                id);
+    }
+
+    public Map<String, Object> heartbeat(UUID org, UUID id) {
+        var tokens =
+                db.queryForList(
+                        "select heartbeat_token from monitored_services where organization_id=? and id=? and endpoint='heartbeat'",
+                        String.class,
+                        org,
+                        id);
+        if (tokens.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        return Map.of("token", tokens.getFirst());
+    }
+
+    /** Antecipa a próxima checagem; o motor a executa em cerca de um segundo. */
+    @Transactional
+    public void checkNow(SessionUser user, UUID id) {
+        var service = get(user.organizationId(), id);
+        if (SafeHttpProbe.HEARTBEAT.equals(service.get("endpoint")))
+            throw new RuleViolation("Este monitor espera o sinal da sua tarefa; não há o que checar.");
+        if (Boolean.FALSE.equals(service.get("enabled")))
+            throw new RuleViolation("Retome o monitoramento antes de verificar.");
+        db.update(
+                "update monitored_services set next_check_at=now() where organization_id=? and id=? and (last_check_at is null or last_check_at<now()-interval '5 seconds')",
+                user.organizationId(),
+                id);
     }
 
     /**
@@ -220,6 +276,7 @@ public class ServiceCatalog {
                 enabled,
                 user.organizationId(),
                 id);
+        awaitHeartbeat(id);
         audit.record(
                 user.organizationId(),
                 user.id(),
@@ -242,7 +299,7 @@ public class ServiceCatalog {
         if (hours < 1 || hours > 168 || page < 0 || page > 10000)
             throw new RuleViolation("Período inválido.");
         return db.query(
-                "select id,scheduled_at,checked_at,http_status,latency_ms,outcome,error_code,certificate_expires_at from check_results where organization_id=? and service_id=? and checked_at>=? order by checked_at desc,id desc limit 100 offset ?",
+                "select id,scheduled_at,checked_at,http_status,latency_ms,outcome,error_code,certificate_expires_at,dns_ms,connect_ms,tls_ms,first_byte_ms from check_results where organization_id=? and service_id=? and checked_at>=? order by checked_at desc,id desc limit 100 offset ?",
                 Rows.MAP,
                 org,
                 id,

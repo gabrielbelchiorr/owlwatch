@@ -73,7 +73,7 @@ class OperationsIT extends DatabaseTestSupport {
                 "Check logs",
                 99,
                 true,
-                true);
+                true, null, null, null);
     }
 
     private CheckCoordinator.Task task() {

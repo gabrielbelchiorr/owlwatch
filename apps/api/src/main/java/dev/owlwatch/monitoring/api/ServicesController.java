@@ -70,6 +70,20 @@ public class ServicesController {
         services.pause(user, id, input.enabled());
     }
 
+    @PostMapping("/{id}/check")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
+    @ResponseStatus(org.springframework.http.HttpStatus.ACCEPTED)
+    public void check(@AuthenticationPrincipal SessionUser user, @PathVariable UUID id) {
+        services.checkNow(user, id);
+    }
+
+    /** O token permite enviar sinais em nome da tarefa: não é mostrado a observadores. */
+    @GetMapping("/{id}/heartbeat")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
+    public Object heartbeat(@AuthenticationPrincipal SessionUser user, @PathVariable UUID id) {
+        return services.heartbeat(user.organizationId(), id);
+    }
+
     @GetMapping("/{id}/checks")
     public Object checks(
             @AuthenticationPrincipal SessionUser user,
