@@ -7,6 +7,11 @@ export const format = (value: number | null | undefined, suffix = '') =>
   value == null
     ? '—'
     : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(value)}${suffix}`;
+/** Arredonda para baixo: 99,996% não pode aparecer como 100%. */
+export const percent = (value: number | null | undefined) =>
+  value == null
+    ? '—'
+    : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2, roundingMode: 'floor' } as Intl.NumberFormatOptions).format(value)}%`;
 export const date = (value: string | null | undefined) =>
   value ? new Date(value).toLocaleString('pt-BR') : '—';
 /** Durações legíveis para MTTA/MTTR e incidentes: "45 s", "12 min", "3 h 05 min", "2 d 4 h". */
@@ -51,6 +56,7 @@ export const statusNames: Record<string, string> = {
   WARNING: 'Atenção',
   CRITICAL: 'Crítico',
   RECOVERED: 'Recuperado',
+  INFO: 'Informativo',
 };
 /** O código técnico continua no CSV; na tela, a explicação. */
 export const errorNames: Record<string, string> = {

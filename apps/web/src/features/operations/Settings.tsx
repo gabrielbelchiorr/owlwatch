@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, clearCsrf, request } from '../../lib/api';
 import { ops, mutate } from '../../lib/operations';
 import { AlertChannels, IntegrationTokens } from './Integrations';
+import { StatusPageSettings } from './StatusPageSettings';
+import { useDesktopPreference } from './useDesktopAlerts';
 import {
   Button,
   date,
@@ -120,13 +122,14 @@ export function Settings({
         {prefs.data && (
           <form
             className="op-form"
-            key={`${prefs.data.emailEnabled}-${prefs.data.minimumSeverity}`}
+            key={`${prefs.data.emailEnabled}-${prefs.data.minimumSeverity}-${prefs.data.weeklySummary}`}
             onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               preference.mutate({
                 emailEnabled: f.has('email'),
                 minimumSeverity: f.get('severity'),
+                weeklySummary: f.has('weekly'),
               });
             }}
           >
@@ -146,10 +149,15 @@ export function Settings({
                 <option value="CRITICAL">Somente crítico e recuperação</option>
               </select>
             </label>
+            <label className="op-check">
+              <input type="checkbox" name="weekly" defaultChecked={prefs.data.weeklySummary} />{' '}
+              Receber o resumo da semana, às segundas-feiras
+            </label>
             <Button pending={preference.isPending}>Salvar preferências</Button>
             <Feedback mutation={preference} />
           </form>
         )}
+        <DesktopAlerts />
       </Panel>
       <Panel title="Membros da equipe">
         <div className="table-scroll" tabIndex={0}>
@@ -217,6 +225,31 @@ export function Settings({
         </>
       )}
     </>
+  );
+}
+function DesktopAlerts() {
+  const desktop = useDesktopPreference();
+  if (!desktop.supported) return null;
+  return (
+    <div className="op-form op-separate">
+      <label className="op-check">
+        <input
+          type="checkbox"
+          checked={desktop.on}
+          onChange={(e) => void desktop.change(e.target.checked)}
+        />{' '}
+        Mostrar avisos neste computador
+      </label>
+      <p className="field-hint">
+        Funciona enquanto o Owlwatch estiver aberto em alguma aba deste navegador.
+      </p>
+      {desktop.denied && (
+        <ErrorNotice>
+          O navegador bloqueou os avisos. Libere as notificações para este endereço, no ícone ao
+          lado da barra de endereço, e marque de novo.
+        </ErrorNotice>
+      )}
+    </div>
   );
 }
 const roleLabels: Record<string, string> = {
@@ -373,57 +406,6 @@ function MfaPanel({ enabled, available }: { enabled: boolean; available: boolean
             Desativar MFA e encerrar sessões
           </Button>
           <Feedback mutation={disable} />
-        </form>
-      )}
-    </Panel>
-  );
-}
-function StatusPageSettings() {
-  const page = useQuery({
-    queryKey: ['ops', 'status-page'],
-    queryFn: () =>
-      request<{ slug: string; title: string; enabled: boolean }>('/api/v1/status-page'),
-  });
-  const save = useAction('/api/v1/status-page', 'PUT');
-  return (
-    <Panel title="Página pública de status">
-      {page.data && (
-        <form
-          className="op-form"
-          key={page.data.slug}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            save.mutate({ slug: f.get('slug'), title: f.get('title'), enabled: f.has('enabled') });
-          }}
-        >
-          <label>
-            Identificador público
-            <input
-              name="slug"
-              required
-              pattern="[a-z0-9][a-z0-9-]{2,59}"
-              defaultValue={page.data.slug}
-            />
-          </label>
-          <label>
-            Título
-            <input name="title" required maxLength={100} defaultValue={page.data.title} />
-          </label>
-          <label className="op-check">
-            <input type="checkbox" name="enabled" defaultChecked={page.data.enabled} /> Habilitar
-            página
-          </label>
-          <p className="field-hint">
-            Apenas nome e estado dos serviços marcados como públicos serão exibidos.
-          </p>
-          <Button pending={save.isPending}>Salvar página</Button>
-          {page.data.enabled && (
-            <a href={'/status/' + page.data.slug} target="_blank" rel="noreferrer">
-              Abrir página pública
-            </a>
-          )}
-          <Feedback mutation={save} />
         </form>
       )}
     </Panel>

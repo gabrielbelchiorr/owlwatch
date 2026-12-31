@@ -3,24 +3,23 @@ package dev.owlwatch.reporting.api;
 import dev.owlwatch.shared.RuleViolation;
 import dev.owlwatch.audit.application.AuditService;
 import dev.owlwatch.identity.infrastructure.SessionUser;
-import dev.owlwatch.monitoring.application.ServiceCatalog;
+import dev.owlwatch.reporting.application.PublicStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 import java.util.*;
 
 @RestController
 public class PublicStatusController {
     private final JdbcTemplate db;
-    private final ServiceCatalog catalog;
+    private final PublicStatus status;
     private final AuditService audit;
 
-    public PublicStatusController(JdbcTemplate db, ServiceCatalog catalog, AuditService audit) {
+    public PublicStatusController(JdbcTemplate db, PublicStatus status, AuditService audit) {
         this.db = db;
-        this.catalog = catalog;
+        this.status = status;
         this.audit = audit;
     }
 
@@ -53,31 +52,46 @@ public class PublicStatusController {
         audit.record(u.organizationId(), u.id(), "STATUS_PAGE_UPDATED", u.organizationId());
     }
 
+    @GetMapping("/api/v1/status-page/posts")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Object posts(@AuthenticationPrincipal SessionUser u) {
+        return status.posts(u.organizationId());
+    }
+
+    @PostMapping("/api/v1/status-page/posts")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Object publish(@AuthenticationPrincipal SessionUser u, @RequestBody Post input) {
+        return status.publish(u, input.title(), input.message());
+    }
+
+    @DeleteMapping("/api/v1/status-page/posts/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@AuthenticationPrincipal SessionUser u, @PathVariable UUID id) {
+        status.remove(u, id);
+    }
+
     @GetMapping("/api/v1/public/status/{slug}")
     public Object status(@PathVariable String slug) {
-        if (!slug.matches("[a-z0-9][a-z0-9-]{2,59}"))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        var pages =
-                db.queryForList(
-                        "select organization_id,title from public_pages where slug=? and enabled",
-                        slug);
-        if (pages.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        var page = pages.getFirst();
-        UUID org = (UUID) page.get("organization_id");
-        var services =
-                catalog.list(org, null, null).stream()
-                        .filter(s -> Boolean.TRUE.equals(s.get("publicVisible")))
-                        .map(s -> Map.of("name", s.get("name"), "status", s.get("status")))
-                        .toList();
-        // Sem endpoints, IDs internos, e-mails, comentários, responsáveis ou runbooks.
-        return Map.of(
-                "title",
-                page.get("title"),
-                "services",
-                services,
-                "updatedAt",
-                java.time.Instant.now());
+        return status.view(slug);
     }
+
+    @GetMapping(
+            value = "/api/v1/public/status/{slug}/feed.xml",
+            produces = "application/rss+xml;charset=UTF-8")
+    public String feed(@PathVariable String slug) {
+        return status.feed(slug);
+    }
+
+    @GetMapping(
+            value = "/api/v1/public/status/{slug}/badge.svg",
+            produces = "image/svg+xml;charset=UTF-8")
+    public String badge(@PathVariable String slug) {
+        return status.badge(slug);
+    }
+
+    public record Post(String title, String message) {}
 
     public record Page(String slug, String title, boolean enabled) {}
 }

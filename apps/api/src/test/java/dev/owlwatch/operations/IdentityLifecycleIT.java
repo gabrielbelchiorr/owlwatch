@@ -247,7 +247,8 @@ class IdentityLifecycleIT extends DatabaseTestSupport {
     void notificationPreferenceRequiresVerifiedEmail() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() ->
-                        notifications.preferences(u.organizationId(), u.id(), true, "WARNING"));
+                        notifications.preferences(
+                                u.organizationId(), u.id(), true, "WARNING", true));
     }
 
     private byte[] decode(String base32) {

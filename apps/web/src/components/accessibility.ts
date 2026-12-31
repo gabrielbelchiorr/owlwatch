@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
 
+const tab = { page: '', alert: '' };
+/** A página dá o nome e os alertas entram na frente; cada parte muda sozinha. */
+export function tabTitle(part: Partial<typeof tab>) {
+  Object.assign(tab, part);
+  document.title = `${tab.alert}Owlwatch · ${tab.page}`;
+}
 /** Devolve foco ao controle que abriu o formulário; evita roubar foco ao navegar. */
 export function useFormFocus() {
   const ref = useRef<HTMLFormElement>(null);
@@ -29,7 +35,7 @@ export function useRouteFocus(pathname: string) {
       if (!heading) return false;
       heading.tabIndex = -1;
       heading.focus({ preventScroll: true });
-      document.title = `Owlwatch · ${heading.textContent}`;
+      tabTitle({ page: heading.textContent });
       return true;
     };
     if (focus()) return;

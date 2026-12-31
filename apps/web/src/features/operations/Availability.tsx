@@ -2,29 +2,42 @@ import { useState } from 'react';
 import { ListSkeleton } from './Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { ops, type Availability } from '../../lib/operations';
-import { ErrorNotice, Panel, format } from './common';
+import { ErrorNotice, Panel, format, percent } from './common';
 
 const DAY = 86_400_000;
 const dayLabel = (day: string) =>
   new Date(`${day}T00:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
 /** Um item por dia do período, inclusive os dias sem dados consolidados. */
-export function availabilityDays(data: Availability) {
-  const byDay = new Map(data.daily.map((d) => [d.day, d]));
-  const start = Date.parse(data.from);
-  return Array.from({ length: data.days }, (_, i) => {
+export function fillDays<T extends { day: string; total: number }>(
+  from: string,
+  count: number,
+  daily: T[],
+  good: (row: T) => number,
+) {
+  const byDay = new Map(daily.map((d) => [d.day, d]));
+  const start = Date.parse(from);
+  return Array.from({ length: count }, (_, i) => {
     const day = new Date(start + i * DAY).toISOString().slice(0, 10);
     const row = byDay.get(day);
     return {
       day,
       total: row ? Number(row.total) : 0,
-      rate: row && Number(row.total) > 0 ? (100 * Number(row.healthy)) / Number(row.total) : null,
+      rate: row && Number(row.total) > 0 ? (100 * good(row)) / Number(row.total) : null,
     };
   });
 }
+export const availabilityDays = (data: Availability) =>
+  fillDays(data.from, data.days, data.daily, (d) => Number(d.healthy));
 
-export function AvailabilityStrip({ data, target }: { data: Availability; target: number }) {
-  const days = availabilityDays(data);
+/** Decorativo para o leitor de tela: quem usa descreve o período em texto ao lado. */
+export function UptimeBars({
+  days,
+  target,
+}: {
+  days: ReturnType<typeof availabilityDays>;
+  target: number;
+}) {
   const tone = (rate: number | null) =>
     rate == null
       ? 'uptime-empty'
@@ -33,19 +46,14 @@ export function AvailabilityStrip({ data, target }: { data: Availability; target
         : rate >= 90
           ? 'uptime-warn'
           : 'uptime-bad';
-  const below = days.filter((d) => d.rate != null && d.rate < target);
   return (
     <>
-      <p className="op-uptime-summary">
-        <strong>{format(data.successRate, '%')}</strong> das checagens saudáveis em {data.days} dias
-        {data.total > 0 ? ` (${format(data.total)} checagens)` : ' · ainda sem dados consolidados'}
-      </p>
       <div className="op-uptime" aria-hidden="true">
         {days.map((d) => (
           <span
             key={d.day}
             className={tone(d.rate)}
-            title={`${dayLabel(d.day)}: ${d.rate == null ? 'sem dados' : format(d.rate, '%')}`}
+            title={`${dayLabel(d.day)}: ${d.rate == null ? 'sem dados' : percent(d.rate)}`}
           />
         ))}
       </div>
@@ -53,6 +61,20 @@ export function AvailabilityStrip({ data, target }: { data: Availability; target
         <span>{dayLabel(days[0].day)}</span>
         <span>Hoje</span>
       </div>
+    </>
+  );
+}
+
+export function AvailabilityStrip({ data, target }: { data: Availability; target: number }) {
+  const days = availabilityDays(data);
+  const below = days.filter((d) => d.rate != null && d.rate < target);
+  return (
+    <>
+      <p className="op-uptime-summary">
+        <strong>{format(data.successRate, '%')}</strong> das checagens saudáveis em {data.days} dias
+        {data.total > 0 ? ` (${format(data.total)} checagens)` : ' · ainda sem dados consolidados'}
+      </p>
+      <UptimeBars days={days} target={target} />
       <p className="op-footnote">
         {below.length === 0
           ? `Nenhum dia abaixo da meta de ${format(target, '%')}.`

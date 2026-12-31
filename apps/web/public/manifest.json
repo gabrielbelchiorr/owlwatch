@@ -1,0 +1,15 @@
+{
+  "name": "Owlwatch",
+  "short_name": "Owlwatch",
+  "description": "Monitoramento de sites e gestão de incidentes",
+  "lang": "pt-BR",
+  "id": "/",
+  "start_url": "/overview",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0d15",
+  "theme_color": "#0b0d15",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

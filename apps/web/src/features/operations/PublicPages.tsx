@@ -1,44 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ListSkeleton } from './Skeleton';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Brand, Button, ErrorNotice } from '../../components/ui';
-import { request } from '../../lib/api';
 import { mutate } from '../../lib/operations';
-import { date, LoadingState, Panel, Status } from './common';
-export function PublicStatus({ slug }: { slug: string }) {
-  const data = useQuery({
-    queryKey: ['public-status', slug],
-    queryFn: () =>
-      request<{ title: string; updatedAt: string; services: { name: string; status: string }[] }>(
-        `/api/v1/public/status/${encodeURIComponent(slug)}`,
-      ),
-    refetchInterval: 30000,
-  });
-  return (
-    <main className="op-public">
-      <Brand />
-      {data.isPending ? (
-        <ListSkeleton />
-      ) : data.error ? (
-        <ErrorNotice>Página indisponível ou não publicada.</ErrorNotice>
-      ) : (
-        <>
-          <h1>{data.data.title}</h1>
-          <p>Atualizado em {date(data.data.updatedAt)}</p>
-          <Panel title="Estado dos serviços">
-            {data.data.services.map((s) => (
-              <div className="op-public-row" key={s.name}>
-                <strong>{s.name}</strong>
-                <Status value={s.status} />
-              </div>
-            ))}
-            {!data.data.services.length && <p>Nenhum serviço público selecionado.</p>}
-          </Panel>
-        </>
-      )}
-    </main>
-  );
-}
+import { LoadingState } from './common';
 const accessPaths: Record<string, string> = {
   recover: '/api/v1/access/recovery',
   reset: '/api/v1/access/reset',

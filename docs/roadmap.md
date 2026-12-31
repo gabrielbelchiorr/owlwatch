@@ -23,6 +23,7 @@ A matriz por recurso está em [feature-matrix.md](feature-matrix.md); resultados
 6. **P1:** executar auditoria de acessibilidade e ampliar testes dos formulários operacionais conforme mudanças de produto.
 7. **P1:** sessão e limites de acesso compartilhados no banco, para não deslogar todos a cada reinício e permitir mais de uma instância.
 8. **Concluído (31/12):** portas, DNS, tarefas agendadas por sinal de vida, vencimento de domínio, tempos por etapa e verificação avulsa ([ADR 0009](adr/0009-monitor-types.md)).
-9. **P2:** publicar demo controlada, gravar roteiro de três minutos e revisar texto de portfólio com resultados reais.
+9. **Concluído (31/12):** alertas no celular e no Telegram, relatórios, página pública com 90 dias e dependências externas ([ADR 0010](adr/0010-communication-and-dependencies.md)).
+10. **P2:** publicar demo controlada, gravar roteiro de três minutos e revisar texto de portfólio com resultados reais.
 
 Ficam para demanda futura: múltiplas regiões, escalas de plantão, monitoramento autenticado de terceiros, webhooks arbitrários, faturamento e operação distribuída. Cada um exige requisitos e revisão de custo/risco próprios.

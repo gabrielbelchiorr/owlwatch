@@ -33,7 +33,9 @@ A cada hora UTC, consolidar buckets horários e apagar os resultados brutos mais
 
 ## Canais de alerta
 
-O envio sai do servidor para `discord.com`, `discordapp.com` ou `hooks.slack.com` na porta 443; liberar esses destinos se houver egress filtrado. São até seis tentativas com espera crescente, respeitando `Retry-After`; 401, 403 e 404 encerram a entrega na primeira. Acompanhar `owlwatch_channel_deliveries_total{outcome}`. `CHANNELS_ENABLED=false` interrompe os envios. Trocar a chave `OWLWATCH_MFA_KEY` invalida as URLs guardadas: recadastrar os canais.
+O envio sai do servidor para `discord.com`, `discordapp.com`, `hooks.slack.com`, `chat.googleapis.com`, `api.telegram.org` ou `ntfy.sh` na porta 443, conforme os canais cadastrados; liberar esses destinos se houver egress filtrado. São até seis tentativas com espera crescente, respeitando `Retry-After`; 401, 403 e 404 encerram a entrega na primeira. Acompanhar `owlwatch_channel_deliveries_total{outcome}`. `CHANNELS_ENABLED=false` interrompe os envios. Trocar a chave `OWLWATCH_MFA_KEY` invalida as URLs guardadas: recadastrar os canais.
+
+As dependências acompanhadas são lidas a cada 5 minutos nas páginas oficiais listadas em `Provider.java`, também na porta 443.
 
 ## Critérios antes de deploy
 

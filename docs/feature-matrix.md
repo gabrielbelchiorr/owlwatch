@@ -13,7 +13,7 @@ Os recursos abaixo foram implementados no código. A execução dos testes fica 
 | Tempo real | SSE por usuário/organização, limite de conexões, heartbeat/snapshot e fallback periódico | Reconcilia por consultas; não mantém um broker de eventos históricos |
 | Incidentes | Abertura, escalonamento, ACK, responsável, comentários, resolução e postmortem | Responsáveis precisam ser ADMIN/OPERATOR do mesmo tenant; resolver um automático exige recuperação recente ou serviço pausado |
 | Alertas | Deduplicação, lembrete horário, recuperação, certificado, preferências e central | Alertas de SLO só disparam com amostragem/cobertura mínima |
-| Discord e Slack | Canais por organização, URL cifrada, severidade mínima, teste, retries e `Retry-After` | Entrega pelo menos uma vez; sem webhook genérico nem escala de plantão |
+| Discord, Slack, Google Chat, Telegram e ntfy | Canais por organização, URL cifrada, severidade mínima, teste, retries e `Retry-After` | Entrega pelo menos uma vez; sem webhook genérico nem escala de plantão |
 | Deploys do CI | Token revogável, deduplicação, marcação no gráfico, lista no incidente e taxa de 30 dias | Relação temporal de 60 min; é pista, não causa comprovada |
 | E-mail | Outbox persistente, claim, backoff, cinco tentativas, registro e limpeza de conteúdo enviado | Entrega pelo menos uma vez; crash após SMTP pode duplicar, não há promessa exactly-once |
 | Manutenção | Janelas de até 7 dias, motivo, cancelamento e exclusão do SLO | Uma manutenção não apaga amostras nem histórico de incidentes |
@@ -21,7 +21,10 @@ Os recursos abaixo foram implementados no código. A execução dos testes fica 
 | Identidade | Recuperação, verificação, convite, troca de organização e revogação | Requer SMTP configurado; resposta uniforme não comprova resistência temporal sob todas as cargas |
 | MFA | TOTP, AES-GCM, prevenção de replay, dez códigos de recuperação | Necessita chave persistente; configuração manual do autenticador, sem SMS |
 | Demo | Serviço isolado 500/latência/timeout/intermitência/cenário/pico local e visitante read-only | Não existe ação de caos contra destino fornecido pelo visitante; demo não funciona em prod |
-| Página pública | Opt-in por serviço e por página, projeção mínima de nome/status | Sem detalhes de incidente, endpoints, e-mails ou runbooks |
+| Página pública | Opt-in por serviço e por página; estado, 90 dias, incidentes, manutenções, avisos, RSS e selo | Sem causas, endpoints, e-mails ou runbooks; em localhost só abre neste computador |
+| Relatórios | Disponibilidade, incidentes e quedas em 7/30/90 dias, comparação e impressão; resumo semanal | Lentidão conta como no ar; sem comparação em 90 dias |
+| Dependências | Página oficial de status de 31 empresas, aviso na mudança e pista no incidente | Catálogo fixo; depende do que cada empresa publica |
+| Uso diário | Busca rápida (Ctrl K), aviso do navegador, título da aba e instalação como app | Aviso do navegador exige uma aba aberta |
 | Telemetria | Prometheus com credencial de máquina, Grafana provisionado, scheduler/HTTP/JVM/JDBC/mail | Alerta do Prometheus não entrega e-mail sem roteador externo; regras e visualização existem |
 | Retenção | Resultados brutos 7 dias, agregados horários 90 dias e notificações 90 dias | Limpeza bruta em lotes; p95 global nunca é média de p95 de buckets |
 | Backups | Scripts dump/restauração em banco com sufixo protegido | Automação da hospedagem e cópia externa protegida dependem da operação de produção |

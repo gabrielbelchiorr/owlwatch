@@ -4,7 +4,7 @@
 
 **Visibilidade para sua operação.** Plataforma de monitoramento de sites, portas, DNS e tarefas agendadas, gestão de incidentes e confiabilidade, com Java 21/Spring Boot e React/TypeScript.
 
-Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashboard em tempo real (SSE), incidentes com runbooks, janelas de manutenção, alertas por e-mail, Discord e Slack, deploys do CI ligados aos incidentes, SLOs, MFA, recuperação de acesso, equipes e uma demonstração isolada.
+Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashboard em tempo real (SSE), incidentes com runbooks, janelas de manutenção, alertas no celular, e-mail, Telegram, Discord e Slack, página pública, relatórios, deploys do CI ligados aos incidentes, SLOs, MFA, recuperação de acesso, equipes e uma demonstração isolada.
 
 ![Visão geral do Owlwatch com status dos serviços, latência p50/p95 e série de latência](docs/images/overview.png)
 
@@ -12,9 +12,10 @@ Projeto de portfólio de Gabriel Belchior: checagens seguras, histórico, dashbo
 
 ## Em poucas palavras
 
-- **Monólito modular** (`identity`, `monitoring`, `incidents`, `changes`, `notifications`, `reporting`, `audit`) com Spring Boot 4, PostgreSQL 17 e Flyway; React 19 + TypeScript 7 no front.
+- **Monólito modular** (`identity`, `monitoring`, `incidents`, `changes`, `dependencies`, `notifications`, `reporting`, `audit`) com Spring Boot 4, PostgreSQL 17 e Flyway; React 19 + TypeScript 7 no front.
 - **Explica a falha:** tempo gasto em cada etapa (DNS, conexão, TLS, servidor), a resposta que o servidor deu e o vencimento do certificado e do domínio. Uma queda da sua própria internet não vira incidente.
 - **"Está fora do ar?":** verificação avulsa de qualquer site, sem cadastro.
+- **"O problema é meu ou do fornecedor?":** acompanha a página oficial de status de 31 empresas (Cloudflare, Vercel, Mercado Pago, GitHub…) e mostra no incidente quem mais está com problema.
 - **Motor de checagens concorrente** com claims `FOR UPDATE SKIP LOCKED`, leases com token e descarte de resultados antigos: duas instâncias nunca gravam a mesma execução.
 - **Defesa contra SSRF:** allowlist, validação de IP após o DNS, conexão fixada no endereço aprovado, sem redirects e com limites de corpo e tempo.
 - **Ciclo de incidente completo:** histerese para abrir e recuperar, estado "Em recuperação", reabertura em caso de oscilação, ACK, responsável, timeline e revisão pós-incidente.
@@ -60,14 +61,16 @@ O histórico de revisões técnicas (o que foi encontrado, corrigido e por quê)
 - Incidente único por serviço; três checagens não saudáveis seguidas (falha ou lentidão, em qualquer combinação; o número é ajustável por monitor) abrem um incidente, e três falhas o tornam crítico. Inclui escalonamento, reconhecimento, responsável, comentários, estado "Em recuperação" até a confirmação, recuperação após dois sucessos, reabertura se o serviço voltar a falhar em até 30 min, abertura manual e revisão pós-incidente.
 - Janelas de manutenção e silenciamento com motivo, prazo e cancelamento. Manutenção preserva checagens e exclui amostras elegíveis do SLO.
 - Central de notificações, certificado próximo do vencimento, lembretes, preferências, e-mail por outbox, deduplicação, retries e registro de entregas.
-- Canais Discord e Slack por organização, com severidade mínima, teste de envio e a mesma outbox com retries do e-mail. O alerta traz a causa observada, o último deploy e o link do incidente; a URL do webhook fica cifrada.
+- Canais Discord, Slack, Google Chat, Telegram e ntfy (aviso no celular, sem conta) por organização, com severidade mínima, teste de envio e a mesma outbox com retries do e-mail. O alerta traz a causa observada, o último deploy e o link do incidente; a URL do webhook fica cifrada.
 - Deploys enviados pelo pipeline (`POST /api/v1/ingest/deployments`) com token revogável, marcados no gráfico de latência e listados no incidente quando ocorreram na hora anterior.
 - SLO de checagens em sete dias, orçamento restante e alertas de consumo com múltiplas janelas e amostragem mínima. Não representa uptime contínuo nem uma SLA contratual.
 - Disponibilidade diária de 30 ou 90 dias por serviço, calculada a partir dos agregados horários que sobrevivem à retenção dos dados brutos.
 - Recuperação/verificação por token com hash, expiração e uso único; convites vinculados ao e-mail, que também criam a conta de quem ainda não tem uma; troca de organização validada no servidor; papéis e proteção do último administrador.
 - Login limitado por IP e por conta (10 falhas em 15 min, contando senha e TOTP); IP real do cliente atrás do nginx aceito apenas de proxies internos.
 - MFA TOTP com segredo criptografado AES-GCM e códigos de recuperação de uso único; revogação por versão de sessão, inclusive após reset e mudança de papel.
-- Página pública opcional com apenas nome/status dos serviços explicitamente selecionados.
+- Página pública opcional com estado, histórico de 90 dias, incidentes, manutenções e avisos dos serviços explicitamente selecionados, mais RSS e selo SVG. Causas e endereços não aparecem.
+- Relatório de 7, 30 ou 90 dias com comparação e impressão, e resumo semanal nas notificações.
+- Busca rápida com Ctrl K, aviso do navegador, serviços fora do ar no título da aba e instalação como app.
 - Micrometer, logs ECS/correlação, Prometheus autenticado por credencial de máquina e Grafana provisionado. Administrador de equipe não tem acesso à telemetria global.
 - Agregação horária e retenção, scripts de backup/restauração isolada, pipeline CI e testes Java, PostgreSQL e navegador.
 
@@ -77,7 +80,7 @@ Veja [feature-matrix.md](docs/feature-matrix.md) para a situação de implementa
 
 Java 21, Spring Boot 4.1.4, Security, JPA/Hibernate para identidade, JDBC parametrizado para leases/analytics, PostgreSQL 17.11 no Compose/Testcontainers, Flyway e Springdoc 3.3.0. React 19, TypeScript 7, Vite 8, Tailwind 4, TanStack Query 5 e Router 7.
 
-Monólito modular: `identity`, `monitoring`, `incidents`, `changes`, `notifications`, `reporting`, `audit`, `shared` e adaptador `demo`. SSE invalida snapshots do tenant; dados de negócio não dependem da memória do stream. As séries são SVG interativo com seleção por teclado e tabela de apoio, sem biblioteca pesada de gráficos.
+Monólito modular: `identity`, `monitoring`, `incidents`, `changes`, `dependencies`, `notifications`, `reporting`, `audit`, `shared` e adaptador `demo`. SSE invalida snapshots do tenant; dados de negócio não dependem da memória do stream. As séries são SVG interativo com seleção por teclado e tabela de apoio, sem biblioteca pesada de gráficos.
 
 Jupiter 6 é gerenciado pelo BOM para compatibilidade com Spring Framework 7. Sem Redis, Kafka, Kubernetes ou microsserviços.
 

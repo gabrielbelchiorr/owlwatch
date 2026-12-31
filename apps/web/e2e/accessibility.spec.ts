@@ -13,7 +13,11 @@ test('workspace routes have labelled controls and mobile navigation retains keyb
     '/incidents',
     '/notifications',
     '/settings',
+    '/reports',
+    '/dependencies',
+    '/check',
     '/demo-guide',
+    '/guide',
   ]) {
     await page.goto(path);
     await expect(page.locator('main h1')).toBeVisible();

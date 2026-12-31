@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Canais de alerta da equipe (Discord e Slack).
+ * Canais de alerta da equipe: Discord, Slack, Google Chat, Telegram e celular (ntfy).
  *
  * <p>A URL precisa casar com o formato oficial de cada provedor. Não é um webhook genérico de
  * propósito: com host e caminho fixos, o recurso não abre uma nova porta para SSRF.
@@ -31,7 +31,15 @@ public class AlertChannels {
                             "https://(?:discord|discordapp)\\.com/api/webhooks/[0-9]{15,25}/[A-Za-z0-9_-]{30,120}"),
                     "SLACK",
                     Pattern.compile(
-                            "https://hooks\\.slack\\.com/services/[A-Z0-9]{6,20}/[A-Z0-9]{6,20}/[A-Za-z0-9]{12,64}"));
+                            "https://hooks\\.slack\\.com/services/[A-Z0-9]{6,20}/[A-Z0-9]{6,20}/[A-Za-z0-9]{12,64}"),
+                    "NTFY",
+                    Pattern.compile("https://ntfy\\.sh/[A-Za-z0-9_-]{12,64}"),
+                    "TELEGRAM",
+                    Pattern.compile(
+                            "https://api\\.telegram\\.org/bot[0-9]{6,15}:[A-Za-z0-9_-]{30,60}/sendMessage\\?chat_id=(?:-?[0-9]{1,20}|@[A-Za-z0-9_]{5,32})"),
+                    "GOOGLE_CHAT",
+                    Pattern.compile(
+                            "https://chat\\.googleapis\\.com/v1/spaces/[A-Za-z0-9_-]{5,40}/messages\\?key=[A-Za-z0-9_-]{20,80}&token=[A-Za-z0-9_%=-]{20,120}"));
     private final JdbcTemplate db;
     private final SecretCipher cipher;
     private final AuditService audit;
@@ -67,7 +75,7 @@ public class AlertChannels {
         String address = url == null ? "" : url.strip();
         if (!validUrl(kind, address))
             throw new RuleViolation(
-                    "URL de webhook inválida. Copie o endereço completo gerado pelo Discord ou pelo Slack.");
+                    "Endereço inválido. Confira os dados e copie o endereço completo gerado pelo serviço.");
         if (severity == null || !Set.of("WARNING", "CRITICAL").contains(severity))
             throw new RuleViolation("Severidade inválida.");
         db.queryForObject(
