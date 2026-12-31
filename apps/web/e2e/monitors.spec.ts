@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { formLogin } from './helpers';
+import { action, formLogin } from './helpers';
 
 test('instant check and scheduled task monitor work end to end', async ({ page }, info) => {
   test.skip(process.env.OP_TEST_DEMO !== 'true', 'Exige laboratório isolado.');
@@ -10,6 +10,8 @@ test('instant check and scheduled task monitor work end to end', async ({ page }
         .violations,
     ).toEqual([]);
   await formLogin(page);
+  // O alvo de demonstração é compartilhado: outro teste pode tê-lo deixado em falha.
+  await action(page, '/api/v1/demo/scenario', { mode: 'healthy' });
   await page.goto('/check');
   await page.getByLabel('Endereço do site').fill('demo:checkout');
   await page.getByRole('button', { name: 'Verificar', exact: true }).click();
@@ -20,11 +22,12 @@ test('instant check and scheduled task monitor work end to end', async ({ page }
   await page.getByRole('button', { name: 'Verificar', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Destino não autorizado');
 
-  const name = 'Backup ' + info.project.name;
+  // Único por tentativa: uma repetição não pode esbarrar no serviço da anterior.
+  const name = `Backup ${info.project.name} ${Date.now()}`;
   await page.goto('/services');
   await page.getByRole('button', { name: 'Cadastrar serviço' }).click();
   await page.getByLabel('Nome', { exact: true }).fill(name);
-  await page.getByText('Tarefa agendada', { exact: true }).click();
+  await page.locator('.op-choice').getByText('Tarefa agendada', { exact: true }).click();
   await axe();
   await page.getByRole('button', { name: 'Salvar serviço' }).click();
   await page.getByRole('link', { name, exact: true }).click();
@@ -40,7 +43,9 @@ test('instant check and scheduled task monitor work end to end', async ({ page }
   await expect(page.getByRole('link', { name: 'Falha em ' + name })).toBeVisible();
   expect((await page.request.get(signal)).status()).toBe(200);
   await page.getByRole('link', { name: 'Falha em ' + name }).click();
-  await expect(page.getByText('Resolvido', { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText('Resolvido', { exact: true }).first()).toBeVisible({
+    timeout: 15000,
+  });
   await axe();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     page.viewportSize()!.width,
