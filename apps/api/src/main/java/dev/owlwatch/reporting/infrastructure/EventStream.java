@@ -32,6 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class EventStream {
     static final long DISPATCH_MS = 3000;
     static final long MAX_AGE_MS = 25 * 60 * 1000L;
+    static final int MAX_PER_USER = 6;
     private final JdbcTemplate db;
     private final Map<UUID, Connection> connections = new ConcurrentHashMap<>();
     private final Set<UUID> changed = ConcurrentHashMap.newKeySet();
@@ -47,16 +48,23 @@ public class EventStream {
     @GetMapping(value = "/api/v1/events", produces = "text/event-stream")
     public synchronized SseEmitter open(
             @AuthenticationPrincipal SessionUser user, HttpServletRequest request) {
+        // Recarregar a página deixa conexões mortas que só aparecem na próxima escrita: antes de
+        // recusar, escreve nas da própria pessoa e libera as que já se foram.
+        if (ofUser(user) >= MAX_PER_USER)
+            for (var entry : connections.entrySet())
+                if (entry.getValue().user().id().equals(user.id()))
+                    send(
+                            entry.getKey(),
+                            entry.getValue(),
+                            SseEmitter.event().comment("keep-alive"));
         if (connections.size() >= 500
                 || connections.values().stream()
                                 .filter(c ->
                                         c.user().organizationId().equals(user.organizationId()))
                                 .count()
                         >= 20
-                || connections.values().stream()
-                                .filter(c -> c.user().id().equals(user.id()))
-                                .count()
-                        >= 3) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+                || ofUser(user) >= MAX_PER_USER)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         var emitter = new SseEmitter(MAX_AGE_MS);
         UUID id = UUID.randomUUID();
         connections.put(
@@ -74,6 +82,10 @@ public class EventStream {
             connections.remove(id);
         }
         return emitter;
+    }
+
+    private long ofUser(SessionUser user) {
+        return connections.values().stream().filter(c -> c.user().id().equals(user.id())).count();
     }
 
     /** Só após o commit: um cliente nunca é avisado de uma mudança revertida. */

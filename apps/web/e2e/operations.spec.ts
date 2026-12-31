@@ -116,7 +116,7 @@ test('monitors a demo service, opens one incident, recovers and shows the timeli
     .toBe('RESOLVED');
   await page.goto('/incidents/' + incidentId);
   await expect(
-    page.getByText('Recuperação confirmada por duas checagens saudáveis.'),
+    page.getByText('Recuperação confirmada pelas checagens.'),
   ).toBeVisible();
   await expect(
     page.getByText('Conferir histórico, HTTP e latência; confirmar recuperação.', { exact: true }),

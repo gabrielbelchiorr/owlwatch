@@ -30,7 +30,10 @@ test('instant check and scheduled task monitor work end to end', async ({ page }
   await page.getByRole('link', { name, exact: true }).click();
   const signal = await page.locator('pre.op-snippet').first().innerText();
   expect((await page.request.get(signal)).status()).toBe(200);
-  await expect(page.getByText('Saudável', { exact: true }).first()).toBeVisible();
+  // O aviso ao vivo sai a cada 3 s; o prazo cobre a coleta e uma reconexão.
+  await expect(page.getByText('Saudável', { exact: true }).first()).toBeVisible({
+    timeout: 15000,
+  });
   // A própria tarefa avisa que falhou: abre o incidente na hora; o próximo sinal o encerra.
   expect((await page.request.get(signal + '/fail')).status()).toBe(200);
   await page.goto('/incidents');
