@@ -213,15 +213,28 @@ export function useLiveRefresh() {
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
-    const stream = new EventSource('/api/v1/events');
+    let stream: EventSource;
+    let retry: ReturnType<typeof setTimeout>;
     const refresh = () => {
       setConnected(true);
       void client.invalidateQueries({ queryKey: ['ops'] });
     };
-    stream.addEventListener('refresh', refresh);
-    stream.onopen = refresh;
-    stream.onerror = () => setConnected(false);
-    return () => stream.close();
+    const connect = () => {
+      stream = new EventSource('/api/v1/events');
+      stream.addEventListener('refresh', refresh);
+      stream.onopen = refresh;
+      stream.onerror = () => {
+        setConnected(false);
+        // Uma resposta de erro (429 após recarregar várias vezes, por exemplo) encerra o
+        // EventSource de vez; quedas de rede ele mesmo retoma.
+        if (stream.readyState === EventSource.CLOSED) retry = setTimeout(connect, 5000);
+      };
+    };
+    connect();
+    return () => {
+      clearTimeout(retry);
+      stream.close();
+    };
   }, [client]);
   return connected;
 }
