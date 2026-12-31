@@ -1,7 +1,7 @@
 package dev.owlwatch.reporting.api;
 
 import dev.owlwatch.identity.infrastructure.SessionUser;
-import dev.owlwatch.reporting.application.ReportingService;
+import dev.owlwatch.reporting.application.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
@@ -10,8 +10,10 @@ import java.util.UUID;
 @RequestMapping("/api/v1/reporting")
 public class ReportingController {
     private final ReportingService reporting;
+    private final UptimeReports uptime;
 
-    public ReportingController(ReportingService reporting) {
+    public ReportingController(ReportingService reporting, UptimeReports uptime) {
+        this.uptime = uptime;
         this.reporting = reporting;
     }
 
@@ -22,6 +24,12 @@ public class ReportingController {
             @RequestParam(required = false) String environment,
             @RequestParam(required = false) String status) {
         return reporting.dashboard(u.organizationId(), hours, environment, status);
+    }
+
+    @GetMapping("/uptime")
+    public Object uptime(
+            @AuthenticationPrincipal SessionUser u, @RequestParam(defaultValue = "30") int days) {
+        return uptime.summary(u.organizationId(), days);
     }
 
     @GetMapping("/services/{id}")

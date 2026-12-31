@@ -45,13 +45,21 @@ public class NotificationService {
                                 Boolean.class,
                                 org,
                                 service));
-        if (muted) return;
+        if (!muted) announce(org, key, severity, title, message, link);
+    }
+
+    /** Aviso da organização, sem um serviço que possa estar silenciado. */
+    @Transactional
+    public void announce(
+            UUID org, String key, String severity, String title, String message, String link) {
         String subject = title.length() <= 200 ? title : title.substring(0, 199) + "…";
-        channels.enqueue(org, key, severity, subject, message, link);
         var recipients =
                 db.queryForList(
-                        "select u.id,u.email,u.email_verified,coalesce(p.email_enabled,false) as email_enabled,coalesce(p.minimum_severity,'WARNING') as minimum_severity from memberships m join app_users u on u.id=m.user_id left join notification_preferences p on p.user_id=u.id and p.organization_id=m.organization_id where m.organization_id=? and u.enabled",
-                        org);
+                        "select u.id,u.email,u.email_verified,coalesce(p.email_enabled,false) as email_enabled,coalesce(p.minimum_severity,'WARNING') as minimum_severity from memberships m join app_users u on u.id=m.user_id left join notification_preferences p on p.user_id=u.id and p.organization_id=m.organization_id where m.organization_id=? and u.enabled and (?<>'INFO' or coalesce(p.weekly_summary,true))",
+                        org,
+                        severity);
+        if (recipients.isEmpty()) return;
+        channels.enqueue(org, key, severity, subject, message, link);
         for (var recipient : recipients) {
             if ("CRITICAL".equals(recipient.get("minimum_severity"))
                     && !severity.equals("CRITICAL")
@@ -121,16 +129,16 @@ public class NotificationService {
     public Object preferences(UUID org, UUID user) {
         var rows =
                 db.query(
-                        "select email_enabled,minimum_severity from notification_preferences where organization_id=? and user_id=?",
+                        "select email_enabled,minimum_severity,weekly_summary from notification_preferences where organization_id=? and user_id=?",
                         Rows.MAP,
                         org,
                         user);
         return rows.isEmpty()
-                ? Map.of("emailEnabled", false, "minimumSeverity", "WARNING")
+                ? Map.of("emailEnabled", false, "minimumSeverity", "WARNING", "weeklySummary", true)
                 : rows.getFirst();
     }
 
-    public void preferences(UUID org, UUID user, boolean email, String severity) {
+    public void preferences(UUID org, UUID user, boolean email, String severity, boolean weekly) {
         if (!Set.of("WARNING", "CRITICAL").contains(severity))
             throw new RuleViolation("Severidade inválida.");
         if (email
@@ -141,10 +149,11 @@ public class NotificationService {
                                 user)))
             throw new RuleViolation("Confirme seu e-mail antes de ativar envios.");
         db.update(
-                "insert into notification_preferences(organization_id,user_id,email_enabled,minimum_severity) values (?,?,?,?) on conflict(organization_id,user_id) do update set email_enabled=excluded.email_enabled,minimum_severity=excluded.minimum_severity",
+                "insert into notification_preferences(organization_id,user_id,email_enabled,minimum_severity,weekly_summary) values (?,?,?,?,?) on conflict(organization_id,user_id) do update set email_enabled=excluded.email_enabled,minimum_severity=excluded.minimum_severity,weekly_summary=excluded.weekly_summary",
                 org,
                 user,
                 email,
-                severity);
+                severity,
+                weekly);
     }
 }

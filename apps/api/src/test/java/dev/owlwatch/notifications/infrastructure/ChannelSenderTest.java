@@ -79,9 +79,9 @@ class ChannelSenderTest {
 
     @Test
     void mentionsInServiceNamesNotifyNobody() {
-        assertThat(ChannelSender.payload("DISCORD", "WARNING", "@everyone", "m", ""))
+        assertThat(ChannelSender.payload("DISCORD", "", "WARNING", "@everyone", "m", ""))
                 .contains("\"allowed_mentions\":{\"parse\":[]}");
-        assertThat(ChannelSender.payload("SLACK", "WARNING", "<!channel> & co", "m", ""))
+        assertThat(ChannelSender.payload("SLACK", "", "WARNING", "<!channel> & co", "m", ""))
                 .contains("&lt;!channel&gt; &amp; co")
                 .doesNotContain("<!channel>");
     }
@@ -103,5 +103,39 @@ class ChannelSenderTest {
                     discord + "?wait=true",
                     discord + "/../../x"
                 }) assertThat(AlertChannels.validUrl("DISCORD", url)).as(url).isFalse();
+    }
+
+    @Test
+    void phoneAndChatProvidersReceiveTheRecipientInTheBody() {
+        var push = URI.create("https://ntfy.sh/owlwatch-0123456789");
+        assertThat(ChannelSender.target("NTFY", push)).hasToString("https://ntfy.sh/");
+        assertThat(
+                        ChannelSender.payload(
+                                "NTFY",
+                                ChannelSender.recipient("NTFY", push),
+                                "CRITICAL",
+                                "Queda",
+                                "m",
+                                "http://x/1"))
+                .contains("\"topic\":\"owlwatch-0123456789\"", "\"priority\":5", "\"click\"");
+        String bot = "https://api.telegram.org/bot123456789:" + "a".repeat(35) + "/sendMessage";
+        var telegram = URI.create(bot + "?chat_id=-100200");
+        assertThat(ChannelSender.target("TELEGRAM", telegram)).hasToString(bot);
+        assertThat(ChannelSender.recipient("TELEGRAM", telegram)).isEqualTo("-100200");
+        assertThat(ChannelSender.payload("GOOGLE_CHAT", "", "WARNING", "<users/all>", "m", ""))
+                .doesNotContain("<users/all>");
+        assertThat(AlertChannels.validUrl("NTFY", push.toString())).isTrue();
+        assertThat(AlertChannels.validUrl("NTFY", "https://ntfy.sh/curto")).isFalse();
+        assertThat(AlertChannels.validUrl("NTFY", push + "/../x")).isFalse();
+        assertThat(AlertChannels.validUrl("TELEGRAM", telegram.toString())).isTrue();
+        assertThat(AlertChannels.validUrl("TELEGRAM", telegram + "&x=1")).isFalse();
+        assertThat(
+                        AlertChannels.validUrl(
+                                "GOOGLE_CHAT",
+                                "https://chat.googleapis.com/v1/spaces/AAAAbbbb/messages?key="
+                                        + "k".repeat(39)
+                                        + "&token="
+                                        + "t".repeat(43)))
+                .isTrue();
     }
 }

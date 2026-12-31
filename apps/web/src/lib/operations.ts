@@ -217,6 +217,43 @@ export type Availability = {
   successRate: number | null;
   daily: { day: string; total: number; healthy: number; failures: number }[];
 };
+export type UptimeReport = {
+  days: number;
+  from: string;
+  to: string;
+  uptime: number | null;
+  checks: number;
+  incidents: number;
+  downtimeSeconds: number;
+  services: {
+    id: string;
+    name: string;
+    endpoint: string;
+    enabled: boolean;
+    sloTarget: number;
+    total: number;
+    failures: number;
+    meanLatencyMs: number | null;
+    uptime: number | null;
+    previousUptime: number | null;
+    incidents: number;
+    downtimeSeconds: number;
+    longestSeconds: number;
+  }[];
+};
+/** Página oficial de status de outra empresa. O estado só vem nas acompanhadas. */
+export type Dependency = {
+  id: string;
+  name: string;
+  category: string;
+  page: string;
+  watched: boolean;
+  indicator?: string;
+  checkedAt?: string;
+  changedAt?: string;
+  incidents?: { name: string; status: string; link: string; updatedAt: string }[];
+};
+export type StatusPost = { id: string; title: string; message: string; createdAt: string };
 export function mutate<T = void>(path: string, body?: unknown, method = 'POST') {
   return request<T>(path, {
     method,
@@ -235,6 +272,8 @@ export const ops = {
     request<ServiceReport>(`/api/v1/reporting/services/${id}?hours=${hours}`),
   availability: (id: string, days: number) =>
     request<Availability>(`/api/v1/reporting/services/${id}/availability?days=${days}`),
+  uptime: (days: number) => request<UptimeReport>(`/api/v1/reporting/uptime?days=${days}`),
+  dependencies: () => request<Dependency[]>('/api/v1/dependencies'),
   checks: (id: string, hours: number, page = 0) =>
     request<Check[]>(`/api/v1/services/${id}/checks?hours=${hours}&page=${page}`),
   check: (body: {
@@ -272,7 +311,7 @@ export const ops = {
       mfaAvailable: boolean;
     }>('/api/v1/account'),
   preferences: () =>
-    request<{ emailEnabled: boolean; minimumSeverity: string }>(
+    request<{ emailEnabled: boolean; minimumSeverity: string; weeklySummary: boolean }>(
       '/api/v1/notifications/preferences',
     ),
   config: () => request<{ demoEnabled: boolean }>('/api/v1/public/config'),

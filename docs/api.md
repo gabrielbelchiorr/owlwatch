@@ -40,15 +40,20 @@ Base `/api/v1`. Sessão HttpOnly com cookie `OWLWATCH_SESSION`, mesma origem e C
 | `POST /incidents` | ADMIN/OPERATOR; abertura manual `{serviceId,severity,title,message}`; 400 se já houver incidente ativo |
 | `POST /incidents/{id}/actions` | ADMIN/OPERATOR; `{action,message,assigneeId}` |
 | `GET /notifications`, `POST /notifications/{id}/read` | Somente notificações do próprio usuário e tenant |
-| `GET/PUT /notifications/preferences` | `{emailEnabled,minimumSeverity}`; e-mail exige endereço confirmado |
+| `GET/PUT /notifications/preferences` | `{emailEnabled,minimumSeverity,weeklySummary}`; e-mail exige endereço confirmado |
 | `GET /notifications/deliveries` | ADMIN; estado e tentativas, sem corpo/token de e-mail |
 | `POST /notifications/read-all` | Marca como lidas todas as notificações do próprio usuário no tenant |
-| `GET/POST /notifications/channels` | ADMIN; `{kind:DISCORD\|SLACK,name,url,minimumSeverity}`; até 5; a URL nunca volta na resposta |
+| `GET/POST /notifications/channels` | ADMIN; `{kind:DISCORD\|SLACK\|GOOGLE_CHAT\|TELEGRAM\|NTFY,name,url,minimumSeverity}`; até 5; a URL nunca volta na resposta |
 | `POST /notifications/channels/{id}/test`, `DELETE /notifications/channels/{id}` | ADMIN; teste passa pela outbox (202); excluir remove as entregas pendentes |
 | `GET/POST /integrations/tokens`, `DELETE /integrations/tokens/{id}` | ADMIN; até 10 ativos; valor exibido só na criação |
 | `POST /ingest/deployments` | Bearer `owl_…`, sem sessão nem CSRF; `{serviceId,version,description}`; 201, ou 200 com `duplicate:true` se a versão se repetir em 10 min; 60/min por token |
 | `GET/PUT /status-page` | ADMIN; `{slug,title,enabled}` |
-| `GET /public/status/{slug}` | Público; somente nomes/estados opt-in |
+| `GET/POST /status-page/posts`, `DELETE /status-page/posts/{id}` | ADMIN; avisos `{title,message}` exibidos na página pública |
+| `GET /public/status/{slug}` | Público; nomes, estados, 90 dias, incidentes, manutenções e avisos dos serviços opt-in |
+| `GET /public/status/{slug}/feed.xml`, `GET /public/status/{slug}/badge.svg` | Público; RSS e selo com o estado geral |
+| `GET /reporting/uptime?days=30` | 7, 30 ou 90 dias; disponibilidade, incidentes e quedas por serviço |
+| `GET /dependencies` | Catálogo e estado das acompanhadas |
+| `PUT/DELETE /dependencies/{provider}` | ADMIN/OPERATOR; acompanha ou deixa de acompanhar uma empresa do catálogo |
 | `GET /public/config` | Público; informa se demo está habilitada |
 | `POST /demo/access` | Público + CSRF/rate limit; VIEWER fixo somente leitura, fora de prod |
 | `POST /demo/scenario` | ADMIN, somente demo; `{mode}` de catálogo fixo |

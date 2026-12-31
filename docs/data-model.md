@@ -1,6 +1,6 @@
 # Modelo de dados atual
 
-Schema versionado em V1 (identidade/auditoria), V2 (operações e identidade avançada), V3 (cancelamento de janelas), V4 (índices de retenção/histórico, semântica dos contadores, origem e reaberturas de incidentes), V5 (canais de alerta, tokens de integração, versão do deploy e link das notificações) e V6 (tipos de monitor, confirmação configurável, tempos por etapa, evidência e vencimento do domínio). Hibernate valida as entidades JPA; novas operações usam JDBC parametrizado sobre o mesmo PostgreSQL e gerenciador transacional.
+Schema versionado em V1 (identidade/auditoria), V2 (operações e identidade avançada), V3 (cancelamento de janelas), V4 (índices de retenção/histórico, semântica dos contadores, origem e reaberturas de incidentes), V5 (canais de alerta, tokens de integração, versão do deploy e link das notificações), V6 (tipos de monitor, confirmação configurável, tempos por etapa, evidência e vencimento do domínio) e V7 (novos canais, avisos públicos, resumo semanal e dependências). Hibernate valida as entidades JPA; novas operações usam JDBC parametrizado sobre o mesmo PostgreSQL e gerenciador transacional.
 
 ```mermaid
 erDiagram
@@ -37,7 +37,9 @@ erDiagram
 | `notifications` | Unique `(user_id,event_key)`; tenant e recipient obrigatórios |
 | `notification_preferences` | Por tenant/usuário; e-mail exige confirmação |
 | `mail_outbox` | Chave de entrega única, claim/lease, tentativas, backoff e estado |
-| `alert_channels` | Discord/Slack por tenant; URL cifrada com AES-GCM; severidade mínima |
+| `alert_channels` | Discord, Slack, Google Chat, Telegram e ntfy por tenant; URL cifrada com AES-GCM; severidade mínima |
+| `status_posts` | Avisos da página pública por tenant (V7) |
+| `dependency_watches`, `provider_status` | Empresas acompanhadas por tenant e o último estado lido, compartilhado entre tenants (V7) |
 | `channel_outbox` | Mesmo padrão da `mail_outbox`; chave `canal:evento` única; apagada junto com o canal |
 | `integration_tokens` | Somente o hash SHA-256; último uso e revogação |
 | `identity_tokens` | Somente hash do token; propósito, e-mail/role quando convite, expiração e used_at |

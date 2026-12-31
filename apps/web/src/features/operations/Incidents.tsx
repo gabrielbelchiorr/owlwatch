@@ -1,4 +1,5 @@
 import { ExportButton } from './ExportButton';
+import { DependencyHint } from './Dependencies';
 import { ListSkeleton, PageSkeleton } from './Skeleton';
 import { PostmortemEditor } from './IncidentReport';
 import { useState } from 'react';
@@ -155,6 +156,7 @@ export function IncidentDetail({ canEdit }: { canEdit: boolean }) {
         </div>
       </Heading>
       <Feedback mutation={action} />
+      {incident.status !== 'RESOLVED' && <DependencyHint />}
       <div className="op-columns">
         <Panel title="Contexto">
           <dl className="op-dl">

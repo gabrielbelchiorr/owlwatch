@@ -843,6 +843,193 @@ td a:hover {
   color: var(--muted);
   font-size: 13px;
 }
+.op-status.status-info {
+  color: var(--info);
+}
+.op-separate {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.text-link,
+.guide-card h2 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.report-headline {
+  max-width: 34ch;
+  margin-bottom: 28px;
+  font-size: 26px;
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.below-target {
+  color: var(--warning);
+}
+.dependency-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.dependency-rows > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 24px;
+}
+.dependency-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.dependency-rows p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.dependency-group + .dependency-group {
+  margin-top: 22px;
+}
+.dependency-group h3 {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.dependency-group > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.public-verdict {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 26px 0 8px -10px;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+.public-verdict strong {
+  font-weight: 600;
+}
+.op-public > .op-panel {
+  margin-top: 24px;
+}
+.public-service + .public-service {
+  margin-top: 28px;
+}
+.public-service > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 12px;
+  font-size: 15px;
+}
+.public-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 32px;
+  color: var(--muted);
+}
+.nav-count {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--border-strong);
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.search-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-left: auto;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.search-button:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.search-button kbd {
+  margin-left: 18px;
+  font: inherit;
+  font-size: 12px;
+}
+.palette {
+  width: min(580px, calc(100vw - 32px));
+  max-width: none;
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55);
+}
+.palette[open] {
+  animation: arrive 0.18s var(--ease);
+}
+.palette::backdrop {
+  background: rgb(5 7 13 / 0.6);
+}
+.palette input {
+  width: 100%;
+  padding: 18px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+}
+.palette input::placeholder {
+  color: var(--muted);
+}
+.palette ul {
+  max-height: 50vh;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+.palette li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.palette li[aria-selected='true'] {
+  background: var(--surface-raised);
+}
+.palette li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.palette small,
+.palette > p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.palette small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 50%;
+}
+.palette > p {
+  padding: 4px 20px 20px;
+}
 @media (max-width: 1200px) {
   .op-status-cards {
     grid-auto-flow: row;
@@ -977,6 +1164,27 @@ td a:hover {
 @page {
   size: A4;
   margin: 16mm;
+}
+@media (max-width: 760px) {
+  .search-button {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .search-button > span,
+  .search-button > kbd {
+    display: none;
+  }
+  .dependency-rows > li {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 16px 18px;
+  }
+  .dependency-rows .op-form-actions {
+    grid-column: 2;
+  }
+  .report-headline {
+    font-size: 21px;
+  }
 }
 @media print {
   :root {

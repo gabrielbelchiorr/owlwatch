@@ -4,12 +4,16 @@ import { Services, ServiceDetail } from '../operations/Services';
 import { Incidents, IncidentDetail, Notifications } from '../operations/Incidents';
 import { IncidentReport } from '../operations/IncidentReport';
 import { InstantCheck } from '../operations/InstantCheck';
+import { Reports } from '../operations/Reports';
+import { Dependencies } from '../operations/Dependencies';
+import { CommandPalette } from '../operations/CommandPalette';
+import { useDesktopAlerts } from '../operations/useDesktopAlerts';
 import { DemoGuide } from '../operations/DemoGuide';
 import { useMobileMenu, useNavIndicator, useRouteFocus } from '../../components/accessibility';
 import { useLocation } from 'react-router-dom';
 import { Settings } from '../operations/Settings';
 import { useLiveRefresh } from '../operations/common';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -23,6 +27,8 @@ import {
   LogOut,
   Menu,
   Bell,
+  Blocks,
+  ChartColumn,
   SearchCheck,
   CirclePlay,
   Server,
@@ -67,13 +73,17 @@ const eventNames: Record<string, string> = {
   INTEGRATION_TOKEN_REVOKED: 'Token de integração revogado',
   DEPLOY_REGISTERED: 'Deploy informado pelo CI',
   STATUS_PAGE_UPDATED: 'Página pública alterada',
+  STATUS_POST_PUBLISHED: 'Aviso público publicado',
+  STATUS_POST_REMOVED: 'Aviso público removido',
 };
 
 const sections: Record<string, string> = {
   overview: 'Visão geral',
   services: 'Serviços',
   incidents: 'Incidentes',
+  reports: 'Relatórios',
   check: 'Está fora do ar?',
+  dependencies: 'Dependências',
   notifications: 'Notificações',
   settings: 'Equipe e segurança',
   activity: 'Atividade da conta',
@@ -90,6 +100,8 @@ export function Workspace({ user }: { user: CurrentUser }) {
   const nav = useNavIndicator(pathname);
   const client = useQueryClient();
   const live = useLiveRefresh();
+  const section = sections[pathname.split('/')[1]] ?? 'Visão geral';
+  const { unread } = useDesktopAlerts();
   const canEdit = user.role !== 'VIEWER';
   const health = useQuery({ queryKey: ['health'], queryFn: api.health, refetchInterval: 30_000 });
   const logout = useMutation({
@@ -135,11 +147,23 @@ export function Workspace({ user }: { user: CurrentUser }) {
           <NavLink to="/incidents">
             <Activity size={17} /> Incidentes
           </NavLink>
+          <NavLink to="/reports">
+            <ChartColumn size={17} /> Relatórios
+          </NavLink>
           <NavLink to="/check">
             <SearchCheck size={17} /> Está fora do ar?
           </NavLink>
+          <NavLink to="/dependencies">
+            <Blocks size={17} /> Dependências
+          </NavLink>
           <NavLink to="/notifications">
             <Bell size={17} /> Notificações
+            {unread > 0 && (
+              <span className="nav-count">
+                {unread > 99 ? '99+' : unread}
+                <span className="sr-only"> não lidas</span>
+              </span>
+            )}
           </NavLink>
           <NavLink to="/settings">
             <ShieldCheck size={17} /> Equipe e segurança
@@ -193,9 +217,14 @@ export function Workspace({ user }: { user: CurrentUser }) {
             <span className="breadcrumb">
               <span>{user.organizationName}</span>
               <ChevronRight size={14} aria-hidden="true" />
-              <strong>{sections[pathname.split('/')[1]] ?? 'Visão geral'}</strong>
+              <strong>{section}</strong>
             </span>
           </div>
+          <CommandPalette
+            pages={Object.entries(sections).filter(
+              ([path]) => path !== 'activity' || user.role === 'ADMIN',
+            )}
+          />
           <span className={`health-pill ${ready ? 'health-up' : ''}`} role="status">
             <span className="tiny-dot" />
             {health.isPending
@@ -220,6 +249,8 @@ export function Workspace({ user }: { user: CurrentUser }) {
                 element={<ServiceDetail canEdit={canEdit} admin={user.role === 'ADMIN'} />}
               />
               <Route path="/check" element={<InstantCheck canEdit={canEdit} />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/dependencies" element={<Dependencies canEdit={canEdit} />} />
               <Route path="/incidents/:id/report" element={<IncidentReport />} />
               <Route path="/demo-guide" element={<DemoGuide admin={user.role === 'ADMIN'} />} />
               <Route path="/incidents" element={<Incidents canEdit={canEdit} />} />
@@ -351,36 +382,60 @@ function ActivityPage() {
   );
 }
 
+const steps = [
+  {
+    to: '/services',
+    icon: Server,
+    title: 'Cadastre o que precisa ficar no ar',
+    text: 'Um site, uma porta, um registro DNS ou uma tarefa agendada, como o backup. Três falhas seguidas abrem um incidente; duas checagens saudáveis o encerram.',
+  },
+  {
+    to: '/settings',
+    icon: Bell,
+    title: 'Escolha onde ser avisado',
+    text: 'Celular, Telegram, Discord, Slack, Google Chat, e-mail ou aviso neste computador. Envie um teste para confirmar que chega.',
+  },
+  {
+    to: '/dependencies',
+    icon: Blocks,
+    title: 'Acompanhe de quem você depende',
+    text: 'Hospedagem, pagamentos e outras empresas que o seu site usa. Assim você sabe se o problema é seu ou delas.',
+  },
+  {
+    to: '/check',
+    icon: SearchCheck,
+    title: 'Confira qualquer site na hora',
+    text: 'Está fora do ar para todo mundo ou só para você? Mostra em qual etapa a conexão falhou.',
+  },
+  {
+    to: '/reports',
+    icon: ChartColumn,
+    title: 'Veja como foi o período',
+    text: 'Tempo no ar, incidentes e maior queda de cada serviço em 7, 30 ou 90 dias, prontos para imprimir.',
+  },
+  {
+    to: '/settings',
+    icon: ShieldCheck,
+    title: 'Mostre o estado para quem usa',
+    text: 'Uma página pública com histórico de 90 dias, avisos escritos por você, RSS e selo. Causas e endereços ficam só com a equipe.',
+  },
+];
 function Guide() {
   return (
     <>
       <div className="page-heading">
         <div>
           <h1>Seu ponto de partida.</h1>
-          <p>Conheça o que já está disponível no seu workspace.</p>
+          <p>O que configurar primeiro. De qualquer página, Ctrl K abre a busca rápida.</p>
         </div>
       </div>
       <div className="guide-grid">
-        {[
-          {
-            icon: ShieldCheck,
-            title: 'Acesse com segurança',
-            text: 'Entre com sua conta e encerre a sessão ao terminar em um computador compartilhado.',
-          },
-          {
-            icon: ListChecks,
-            title: 'Acompanhe os acessos',
-            text: 'Administradores consultam em Atividade da conta quem alterou serviços, incidentes, equipe e segurança.',
-          },
-          {
-            icon: Server,
-            title: 'Prepare a operação',
-            text: 'Cadastre um site, porta, DNS ou tarefa agendada em Serviços. Três falhas seguidas abrem um incidente; duas checagens saudáveis o resolvem.',
-          },
-        ].map((item) => (
+        {steps.map((item) => (
           <section className="panel guide-card" key={item.title}>
             <item.icon size={25} />
-            <h2>{item.title}</h2>
+            <h2>
+              <Link to={item.to}>{item.title}</Link>
+            </h2>
             <p>{item.text}</p>
           </section>
         ))}

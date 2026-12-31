@@ -43,7 +43,11 @@ public class NotificationsController {
     @PutMapping("/preferences")
     public void save(@AuthenticationPrincipal SessionUser u, @RequestBody Preference input) {
         service.preferences(
-                u.organizationId(), u.id(), input.emailEnabled(), input.minimumSeverity());
+                u.organizationId(),
+                u.id(),
+                input.emailEnabled(),
+                input.minimumSeverity(),
+                input.weeklySummary() == null || input.weeklySummary());
     }
 
     @GetMapping("/deliveries")
@@ -55,5 +59,5 @@ public class NotificationsController {
                 u.organizationId());
     }
 
-    public record Preference(boolean emailEnabled, String minimumSeverity) {}
+    public record Preference(boolean emailEnabled, String minimumSeverity, Boolean weeklySummary) {}
 }

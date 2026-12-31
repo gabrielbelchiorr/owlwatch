@@ -263,9 +263,7 @@ class ChannelsAndChangesIT extends DatabaseTestSupport {
                 .andExpect(status().isBadRequest())
                 .andExpect(
                         jsonPath("$.detail")
-                                .value(
-                                        org.hamcrest.Matchers.containsString(
-                                                "URL de webhook inválida")));
+                                .value(org.hamcrest.Matchers.containsString("Endereço inválido")));
     }
 
     @Test

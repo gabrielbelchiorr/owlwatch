@@ -14,7 +14,7 @@ flowchart TD
  H --> R["Resultado e incidente em transação"]
  R --> D
  R --> O["Central e outbox"]
- O --> M["SMTP · Discord · Slack"]
+ O --> M["SMTP · canais de alerta"]
  P["Pipeline de CI · token"] --> G["Changes · deploys"]
  G --> D
  C --> V["SSE · snapshots e reconexão"]
@@ -41,8 +41,9 @@ flowchart TD
 | `monitoring` | Políticas de destino, catálogo, claims, transporte e resultados |
 | `incidents` | Ciclo de vida, regras e timeline |
 | `changes` | Tokens de integração, deploys do CI e relação temporal com incidentes |
-| `notifications` | Central, preferências, outbox, SMTP e canais Discord/Slack |
-| `reporting` | Dashboard, SLO, retenção, SSE e projeção pública |
+| `notifications` | Central, preferências, outbox, SMTP e canais (Discord, Slack, Google Chat, Telegram, ntfy) |
+| `dependencies` | Catálogo e leitura das páginas de status de outras empresas |
+| `reporting` | Dashboard, SLO, relatórios, retenção, SSE e página pública |
 | `audit` | Registro de ações sensíveis por organização |
 | `shared` | Configuração, persistência auxiliar, segurança e erros |
 | `demo` | Adaptador de acesso read-only e controles do alvo fixo |

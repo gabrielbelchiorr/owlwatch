@@ -62,6 +62,8 @@ Durante indisponibilidade do banco, o filtro de autorização responde 503 e nã
 
 ## Canais de alerta e ingestão de deploys
 
-A URL de um webhook é uma credencial: fica cifrada com AES-256-GCM (finalidade autenticada, separada dos segredos MFA), não volta na API, não vai para logs e só ADMIN gerencia. O cadastro aceita apenas o formato exato dos webhooks do Discord e do Slack; não é um webhook genérico, então o recurso não cria um novo caminho de SSRF. Sem redirects, com tempo máximo de conexão e resposta. Menções em nomes de serviço são neutralizadas.
+A URL de um webhook é uma credencial: fica cifrada com AES-256-GCM (finalidade autenticada, separada dos segredos MFA), não volta na API, não vai para logs e só ADMIN gerencia. O cadastro aceita apenas o formato exato dos endereços do Discord, Slack, Google Chat, Telegram e ntfy; não é um webhook genérico, então o recurso não cria um novo caminho de SSRF. Sem redirects, com tempo máximo de conexão e resposta. Menções em nomes de serviço são neutralizadas. No ntfy, quem conhece o tópico lê os alertas, então ele é sorteado com 96 bits.
+
+As dependências externas vêm de um catálogo fixo no código, sem URL digitada, com limite de tempo e de tamanho e sem redirects ([ADR 0010](adr/0010-communication-and-dependencies.md)). A página pública expõe só nomes, estados, datas e os avisos escritos para o público.
 
 Tokens `owl_…` têm 256 bits aleatórios e só o hash SHA-256 é guardado. Eles servem apenas para registrar deploys nos serviços da própria organização; não leem dados. A rota não usa a sessão, por isso dispensa CSRF, e aceita 60 chamadas por minuto por token. Um token vazado permite registrar deploys falsos: revogar em Equipe e segurança.

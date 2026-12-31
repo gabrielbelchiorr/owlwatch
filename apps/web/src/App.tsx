@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import { PublicStatus, AccessAction } from './features/operations/PublicPages';
+import { AccessAction } from './features/operations/PublicPages';
+import { PublicStatus } from './features/operations/PublicStatus';
 import { ops, mutate } from './lib/operations';
 import { api, ApiError, clearCsrf } from './lib/api';
 import { AuthPage } from './features/auth/AuthPage';

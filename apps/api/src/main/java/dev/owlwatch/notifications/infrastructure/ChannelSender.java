@@ -27,12 +27,18 @@ public class ChannelSender {
             String kind, URI url, String severity, String title, String message, String link) {
         try {
             var request =
-                    HttpRequest.newBuilder(url)
+                    HttpRequest.newBuilder(target(kind, url))
                             .timeout(Duration.ofSeconds(5))
                             .header("Content-Type", "application/json")
                             .POST(
                                     HttpRequest.BodyPublishers.ofString(
-                                            payload(kind, severity, title, message, link)))
+                                            payload(
+                                                    kind,
+                                                    recipient(kind, url),
+                                                    severity,
+                                                    title,
+                                                    message,
+                                                    link)))
                             .build();
             var response = client.send(request, HttpResponse.BodyHandlers.discarding());
             int status = response.statusCode();
@@ -60,7 +66,30 @@ public class ChannelSender {
         }
     }
 
-    static String payload(String kind, String severity, String title, String message, String link) {
+    /** No ntfy e no Telegram, o destinatário sai do endereço e vai no corpo JSON. */
+    static URI target(String kind, URI url) {
+        return switch (kind) {
+            case "NTFY" -> url.resolve("/");
+            case "TELEGRAM" -> url.resolve(url.getRawPath());
+            default -> url;
+        };
+    }
+
+    static String recipient(String kind, URI url) {
+        return switch (kind) {
+            case "NTFY" -> url.getPath().substring(1);
+            case "TELEGRAM" -> url.getQuery().substring("chat_id=".length());
+            default -> "";
+        };
+    }
+
+    static String payload(
+            String kind,
+            String recipient,
+            String severity,
+            String title,
+            String message,
+            String link) {
         String icon =
                 switch (severity) {
                     case "CRITICAL" -> "🔴";
@@ -69,6 +98,30 @@ public class ChannelSender {
                     default -> "🦉";
                 };
         String text = message + (link.isEmpty() ? "" : "\n" + link);
+        if ("NTFY".equals(kind)) {
+            var push = new LinkedHashMap<String, Object>();
+            push.put("topic", recipient);
+            push.put("title", cut(icon + " " + title, 250));
+            push.put("message", cut(message, 3500));
+            // 5 toca mesmo com o celular em silêncio; só para queda.
+            push.put("priority", "CRITICAL".equals(severity) ? 5 : "INFO".equals(severity) ? 2 : 3);
+            if (!link.isEmpty()) push.put("click", link);
+            return JSON.writeValueAsString(push);
+        }
+        // Texto puro, sem parse_mode: nomes de serviço não viram formatação nem link.
+        if ("TELEGRAM".equals(kind))
+            return JSON.writeValueAsString(
+                    Map.of(
+                            "chat_id",
+                            recipient,
+                            "text",
+                            cut(icon + " " + title + "\n" + text, 4000),
+                            "disable_web_page_preview",
+                            true));
+        if ("GOOGLE_CHAT".equals(kind))
+            // "<users/all>" notificaria a sala inteira.
+            return JSON.writeValueAsString(
+                    Map.of("text", cut(icon + " " + title + "\n" + text, 4000).replace("<", "‹")));
         if ("SLACK".equals(kind))
             return JSON.writeValueAsString(
                     Map.of(
